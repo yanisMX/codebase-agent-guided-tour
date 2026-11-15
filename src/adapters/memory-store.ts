@@ -1,7 +1,7 @@
 import type { KeyValueStore } from "@/core/types";
 
 /** In-memory KeyValueStore with an injectable clock (tests, local dev, e2e mode). */
-export function createMemoryStore(now: () => Date = () => new Date()): KeyValueStore & { keys(): string[] } {
+export function createMemoryStore(now: () => Date = () => new Date()): KeyValueStore & { keys(): string[]; ttlSecondsLeft(key: string): number | null } {
   const map = new Map<string, { value: string; expiresAt: number }>();
   const live = (key: string) => {
     const entry = map.get(key);
@@ -36,6 +36,11 @@ export function createMemoryStore(now: () => Date = () => new Date()): KeyValueS
     },
     async del(key) {
       map.delete(key);
+    },
+    /** Test support: remaining lifetime of a live key, in seconds. */
+    ttlSecondsLeft(key) {
+      const entry = live(key);
+      return entry ? (entry.expiresAt - now().getTime()) / 1000 : null;
     },
     keys() {
       return [...map.keys()].filter((k) => live(k));
