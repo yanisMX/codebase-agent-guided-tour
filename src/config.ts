@@ -59,6 +59,10 @@ export const config = {
     lockSeconds: 300,
     lockPollMs: 3_000,
     burstSeconds: 600,
+    /** Daily per-IP counters live until the next UTC midnight plus this (T10: at most 25 h in all). */
+    dayCounterGraceSeconds: 3600,
+    /** The global daily counter holds no personal data. */
+    capSeconds: 48 * 3600,
   },
   route: { maxDurationSeconds: 300 },
 } as const;

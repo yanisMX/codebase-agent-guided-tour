@@ -70,7 +70,7 @@ describe("analyse: a valid repository produces a guided tour (seam 1)", () => {
   it("stores the tour under tour:v1:<owner>/<repo>@<sha> with a 30-day TTL and loadTour reads it back", async () => {
     const { analyse, analyser, store } = setup();
     const outcome = await analyse();
-    expect(store.keys()).toEqual([`tour:v1:owner/repo@${SHA}`]);
+    expect(store.keys().filter((k) => k.startsWith("tour:"))).toEqual([`tour:v1:owner/repo@${SHA}`]);
     const loaded = await analyser.loadTour({ owner: "owner", repo: "repo", sha: SHA });
     expect(loaded).toEqual(outcome.kind === "tour" ? outcome.tour : null);
   });
@@ -144,14 +144,14 @@ describe("analyse: the tour validator (seam 1, T1)", () => {
     const outcome = await analyse();
     expect(outcome).toEqual({ kind: "failed", requestId: "req-1" });
     expect(claude.callsTo(SONNET)).toHaveLength(2);
-    expect(store.keys()).toEqual([]);
+    expect(store.keys().filter((k) => k.startsWith("tour:"))).toEqual([]);
   });
 
   it("treats malformed JSON (a parse failure from the model port) like an invalid tour: one regeneration, then failed", async () => {
     const { analyse, claude, store } = setup({ sonnet: () => ({ ok: false, error: "parse", usage: usage() }) });
     expect(await analyse()).toEqual({ kind: "failed", requestId: "req-1" });
     expect(claude.callsTo(SONNET)).toHaveLength(2);
-    expect(store.keys()).toEqual([]);
+    expect(store.keys().filter((k) => k.startsWith("tour:"))).toEqual([]);
   });
 
   it("returns the tour of the regeneration when the first answer was invalid", async () => {
@@ -274,7 +274,7 @@ describe("analyse: prompt injection cannot produce a step outside the listing (s
     const obeying: Responder = () => ok(composition([validStep("/etc/passwd"), ...sevenSteps().slice(0, 4)]));
     const { analyse, store } = setup({ entries: injectionEntries(), sonnet: obeying });
     expect(await analyse()).toEqual({ kind: "failed", requestId: "req-1" });
-    expect(store.keys()).toEqual([]);
+    expect(store.keys().filter((k) => k.startsWith("tour:"))).toEqual([]);
   });
 
   it("returns only listed paths and server-built links for a model that resists", async () => {

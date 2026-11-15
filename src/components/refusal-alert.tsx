@@ -1,9 +1,10 @@
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { describeRetry } from "@/web/retry-time";
 
 /** One table for refusal copy (design.md, "Copy: validation and refusals"). */
 
-type RefusalView = { reason: string; count?: unknown };
+type RefusalView = { reason: string; count?: unknown; retryAt?: unknown };
 
 const code = (text: string) => <code>{text}</code>;
 
@@ -66,8 +67,29 @@ function copyFor(refusal: RefusalView): { heading: string; body: React.ReactNode
         body: "Its files are too big to summarise within our per-tour cost limit. Try a smaller repository.",
         edit: true,
       };
+    case "rate_limited": {
+      const retry = typeof refusal.retryAt === "string" ? describeRetry(refusal.retryAt, new Date()) : null;
+      return {
+        heading: "You've reached today's limit",
+        body: (
+          <>
+            Each visitor can generate 10 new tours a day.{" "}
+            {retry ? `You can generate another at ${retry.local} (${retry.relative}).` : "You can generate another tomorrow."} Tours you&apos;ve already
+            opened still load instantly.
+          </>
+        ),
+        // The field stays editable: a repository that is already cached still opens.
+        edit: true,
+      };
+    }
+    case "at_capacity":
+      return {
+        heading: "We've reached today's capacity",
+        body: "This is a free service with a daily budget, and it's used up for today. Try again tomorrow, or open a tour that was already generated.",
+        edit: true,
+      };
     default:
-      // Placeholder for the refusals later tickets give copy to (rate limits).
+      // Placeholder for refusals without copy.
       return { heading: "We can't analyse that repository", body: "Try another public repository.", edit: true };
   }
 }

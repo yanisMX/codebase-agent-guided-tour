@@ -99,6 +99,8 @@ export type AnalyserDeps = {
   config: AnalysisConfig;
   now: () => Date;
   log: (line: LogLine) => void;
+  /** Server secret that salts the HMAC of client IPs (T10). Without it, a request that carries a client IP fails closed. */
+  ipHashSalt?: string;
   /** Pause between polls of a held in-flight lock. Defaults to a timer; tests pass one that advances their fake clock. */
   sleep?: (ms: number) => Promise<void>;
 };
