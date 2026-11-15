@@ -62,7 +62,13 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
     async loadTour({ owner, repo, sha }) {
       const parsed = parseRepositoryUrl(`https://github.com/${owner}/${repo}`);
       if (!parsed.ok || !SHA.test(sha)) return null;
-      return readCachedTour(store, { owner, repo, sha });
+      try {
+        return await readCachedTour(store, { owner, repo, sha });
+      } catch (error) {
+        // A store outage reads as "no such tour" rather than an error page.
+        if (error instanceof StoreFailure) return null;
+        throw error;
+      }
     },
   };
 

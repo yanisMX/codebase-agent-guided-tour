@@ -34,4 +34,9 @@ describe("analyse: store failures (seam 1, architecture invariant: never throws)
     expect(logs[0]).toMatchObject({ outcome: "failed", reason: "store_error", requestId: "req-1" });
     expect(JSON.stringify(logs[0])).not.toContain("secret-upstream-detail");
   });
+
+  it("loadTour treats a failing store as no tour", async () => {
+    const analyser = createAnalyser({ github: createFixtureGitHub({}), claude: createScriptedClaude(), store: brokenStore("get"), config, now: () => new Date(), log: () => {} });
+    expect(await analyser.loadTour({ owner: "owner", repo: "repo", sha: "a".repeat(40) })).toBeNull();
+  });
 });

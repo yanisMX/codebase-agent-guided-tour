@@ -90,6 +90,22 @@ describe("composition root store choice", () => {
     expect(created).toBe(0);
   });
 
+  it("fails closed on Vercel without the Upstash variables: every store call rejects instead of falling back to per-instance memory (T6)", async () => {
+    for (const env of [{ VERCEL_ENV: "production" }, { VERCEL_ENV: "preview", UPSTASH_REDIS_REST_URL: "https://x.upstash.io" }]) {
+      const store = createStore(env, now, () => fakeRedis().redis);
+      await expect(store.get("k")).rejects.toThrow();
+      await expect(store.incr("k", 60)).rejects.toThrow();
+      await expect(store.set("k", "v", 60)).rejects.toThrow();
+      await expect(store.setIfAbsent("k", "v", 60)).rejects.toThrow();
+    }
+  });
+
+  it("uses Upstash on Vercel when both variables are present", async () => {
+    const store = createStore({ VERCEL_ENV: "production", KV_REST_API_URL: "https://kv.upstash.io", KV_REST_API_TOKEN: "t" }, now, () => fakeRedis().redis);
+    await store.set("k", "v", 60);
+    expect(await store.get("k")).toBe("v");
+  });
+
   it("uses Upstash, created with its URL and token, when both variables are present", async () => {
     const { redis, calls } = fakeRedis();
     const seen: string[][] = [];
