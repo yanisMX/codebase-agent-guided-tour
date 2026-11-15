@@ -231,7 +231,9 @@ html {
 /* Every focusable control: 2 px ring with a 2 px offset in the background colour, plus a soft glow
    (the glow is decoration, the ring is the indicator). Unlayered, so it wins over utility rings. */
 .focus-ring {
-  outline: none;
+  /* Transparent, not none: forced-colors mode drops box-shadows and paints this outline instead. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 .focus-ring:focus-visible {
   box-shadow:
@@ -250,7 +252,8 @@ html {
   background-image: linear-gradient(135deg, #c7d2fe, #ddd6fe);
   box-shadow: 0 10px 34px -6px rgb(129 140 248 / 0.7);
 }
-.accent-fill:focus-visible {
+.accent-fill:focus-visible,
+.accent-fill:hover:not(:disabled):focus-visible {
   box-shadow:
     0 0 0 2px var(--background),
     0 0 0 4px var(--ring),

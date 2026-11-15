@@ -71,6 +71,7 @@ One choice per concern. Versions are the current releases checked on npm on 2026
 | Archive | `node:zlib` gunzip + `tar-stream` | Streaming tar parser, no disk; widely used, no install scripts (T3, T7). |
 | Import extraction | Hand-written lexer over the source text (regex for `import`/`export … from`, `import()`, `require()`), no dependency | The TypeScript 7 package is the native port and its JS API is not a stable dependency to lean on; ES import syntax is regular enough, and fixtures pin the behaviour. |
 | Syntax highlighting | Shiki 4, server-side, `codeToTokens` with dual themes `github-light` / `github-dark` (high-contrast variants if a token fails 4.5:1) | Confirms the design: no highlighter shipped to the client; tokens render as React spans, so no `dangerouslySetInnerHTML` anywhere (T4). |
+| Fonts | `geist` (Vercel, OFL licence), `GeistSans` and `GeistMono` through `next/font` | The dark design system (design v2) sets Geist for text and code; fonts are self-hosted at build time, so no request to a font CDN (CSP unchanged). Official package, peer dependency `next` only, no install scripts (T7). |
 | Unit and seam tests | Vitest | Fast, TypeScript native, fixture-driven tests at seam 1. |
 | Browser tests | Playwright + `@axe-core/playwright` | Seam 2; responsive, dark mode, keyboard and axe checks. |
 | Evaluation runner | `tsx` script, `npm run eval` | Runs the real core on reference repositories from the command line. |

@@ -3,6 +3,11 @@ import { config } from "@/config";
 const OWNER = /^[A-Za-z0-9-]{1,39}$/;
 const REPO = /^[A-Za-z0-9._-]{1,100}$/;
 
+/** The one definition of a valid GitHub owner and repository name; the web layer reuses it (T2, T4). */
+export function isValidRepositoryName(owner: string, repo: string): boolean {
+  return OWNER.test(owner) && REPO.test(repo) && repo !== "." && repo !== "..";
+}
+
 export type ParsedRepository = { ok: true; owner: string; repo: string } | { ok: false };
 
 const refuse: ParsedRepository = { ok: false };
@@ -47,7 +52,7 @@ export function parseRepositoryUrl(input: string): ParsedRepository {
 
   const [owner, rawRepo, ...rest] = segments;
   const repo = rawRepo.endsWith(".git") ? rawRepo.slice(0, -4) : rawRepo;
-  if (!OWNER.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") return refuse;
+  if (!isValidRepositoryName(owner, repo)) return refuse;
   if (rest.length > 0 && !(rest[0] === "tree" && rest.length >= 2)) return refuse;
 
   return { ok: true, owner, repo };

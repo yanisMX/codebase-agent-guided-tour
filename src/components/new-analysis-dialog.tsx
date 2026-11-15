@@ -3,17 +3,25 @@
 import { Plus, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AnnouncerProvider } from "@/components/announcer";
+import { useTourMissing } from "@/components/tour-missing";
 import { UrlForm } from "@/components/url-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { parseTourPath } from "@/web/tour-path";
+
+/** `userAgentData.platform` where the browser has it, the deprecated `navigator.platform` otherwise. */
+function platform(): string {
+  const data = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
+  return data?.platform || navigator.platform;
+}
 
 const noSubscription = () => () => {};
 /** `⌘K` on Apple platforms, `Ctrl K` elsewhere; nothing on the server and during hydration (no mismatch). */
 function useShortcutHint(): string | null {
   return useSyncExternalStore(
     noSubscription,
-    () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"),
+    () => (/Mac|iPhone|iPad/.test(platform()) ? "⌘K" : "Ctrl K"),
     () => null,
   );
 }
@@ -28,10 +36,12 @@ function useShortcutHint(): string | null {
 export function NewAnalysisDialog() {
   const pathname = usePathname();
   const onLanding = pathname === "/";
-  const onTour = parseTourPath(pathname) !== null;
+  const tourMissing = useTourMissing();
+  const onTour = parseTourPath(pathname) !== null && !tourMissing;
   const hint = useShortcutHint();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLElement>(null);
+  const pressedOnScrim = useRef(false);
   const [open, setOpen] = useState(false);
   /** Each request to open bumps this, so a request made before the previous `close` event arrived still opens it. */
   const [requests, setRequests] = useState(0);
@@ -113,31 +123,39 @@ export function NewAnalysisDialog() {
         ref={dialog}
         aria-labelledby="new-analysis-title"
         onClose={onClose}
+        onPointerDown={(event) => {
+          pressedOnScrim.current = event.target === event.currentTarget;
+        }}
         onClick={(event) => {
-          if (event.target === event.currentTarget) dialog.current?.close();
+          // A selection that starts in the field and ends over the scrim is not a click on the scrim.
+          if (event.target === event.currentTarget && pressedOnScrim.current) dialog.current?.close();
+          pressedOnScrim.current = false;
         }}
         className="nav-dialog max-sm:[&_button[type=submit]]:w-full fixed inset-x-0 top-3 m-0 mx-auto max-w-none max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-2rem)] overflow-auto rounded-[1.25rem] border border-border-strong bg-surface-2 p-0 text-foreground shadow-[0_50px_120px_-30px_rgb(0_0_0/0.9),0_0_120px_-30px_rgb(129_140_248/0.4)] sm:top-[12vh] sm:w-[min(40rem,calc(100vw-2rem))]"
       >
         {open && (
-          <div className="space-y-4 p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 id="new-analysis-title" className="text-xl font-semibold tracking-tight">
-                  Analyse a repository
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Paste a public GitHub URL.
-                  {onTour && <span data-nav-context> Your current tour stays one click away.</span>}
-                </p>
+          // showModal() makes the rest of the page inert, so the form announces into a region inside the dialog.
+          <AnnouncerProvider>
+            <div className="space-y-4 p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 id="new-analysis-title" className="text-xl font-semibold tracking-tight">
+                    Analyse a repository
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    Paste a public GitHub URL.
+                    {onTour && <span data-nav-context> Your current tour stays one click away.</span>}
+                  </p>
+                </div>
+                <Button variant="outline" className="shrink-0 px-3 max-sm:w-11 max-sm:px-0" onClick={() => dialog.current?.close()}>
+                  <X aria-hidden className="size-4" />
+                  <span className="max-sm:sr-only">Close</span>
+                </Button>
               </div>
-              <Button variant="outline" className="shrink-0 px-3 max-sm:w-11 max-sm:px-0" onClick={() => dialog.current?.close()}>
-                <X aria-hidden className="size-4" />
-                <span className="max-sm:sr-only">Close</span>
-              </Button>
+              <UrlForm initialUrl={url} onUrlChange={setUrl} />
+              <p className="hidden justify-end text-sm text-muted-foreground sm:flex [@media(hover:none)]:hidden">Esc to close</p>
             </div>
-            <UrlForm initialUrl={url} onUrlChange={setUrl} />
-            <p className="hidden justify-end text-sm text-muted-foreground sm:flex [@media(hover:none)]:hidden">Esc to close</p>
-          </div>
+          </AnnouncerProvider>
         )}
       </dialog>
     </>

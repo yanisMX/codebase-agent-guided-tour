@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { NewAnalysisDialog } from "@/components/new-analysis-dialog";
 import { buttonVariants } from "@/components/ui/button";
+import { useTourMissing } from "@/components/tour-missing";
 import { cn } from "@/lib/utils";
 import { parseTourPath } from "@/web/tour-path";
 
@@ -16,11 +17,12 @@ const chip =
  * The persistent bar (story 28a), rendered once in the root layout so it is on the landing, the tour
  * page and the not-found and error screens. On a tour it shows the repository and the short commit,
  * taken from the URL (validated shape, rendered as text) and never from model text (T1, T4). The
- * chips and Copy link carry `data-nav-context`: the not-found and error screens hide them with CSS.
+ * chips and Copy link are left out on the not-found and error screens (`TourMissingMarker`); until
+ * hydration the server HTML carries them and CSS on `data-nav-context` hides them there.
  */
 export function SiteNav() {
   const pathname = usePathname();
-  const tour = parseTourPath(pathname);
+  const tour = useTourMissing() ? null : parseTourPath(pathname);
 
   return (
     <header className="sticky top-0 z-30 h-[var(--header-h)] border-b border-border bg-[rgb(6_7_11/0.72)] backdrop-blur-[14px]">

@@ -24,7 +24,6 @@ export type TourViewData = {
   }[];
 };
 
-const focusRing = "focus-ring";
 
 /** Targets of the keyboard shortcut that must keep the arrow keys: the code region, fields, dialogs. */
 const KEEPS_ARROWS = '[role="region"], input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [role="dialog"]';
@@ -104,7 +103,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                 onClick={() => go(0)}
                 className={cn(
                   "inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium",
-                  focusRing,
+                  "focus-ring",
                   current === 0 ? "accent-fill border-transparent" : "border-input hover:bg-white/[0.06]",
                 )}
               >
@@ -123,7 +122,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                     onClick={() => go(index)}
                     className={cn(
                       "inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-medium",
-                      focusRing,
+                      "focus-ring",
                       current === index ? "accent-fill border-transparent" : "border-input hover:bg-white/[0.06]",
                     )}
                   >
@@ -160,7 +159,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                 type="button"
                 aria-current={current === 0 ? "step" : undefined}
                 onClick={() => select(0)}
-                className={cn("flex min-h-11 w-full items-center rounded-lg px-2 text-left", focusRing, current === 0 && "accent-fill")}
+                className={cn("flex min-h-11 w-full items-center rounded-lg px-2 text-left", "focus-ring", current === 0 && "accent-fill")}
               >
                 Overview
               </button>
@@ -177,7 +176,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                     onClick={() => select(index)}
                     className={cn(
                       "flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-lg px-2 py-1 text-left",
-                      focusRing,
+                      "focus-ring",
                       current === index && "accent-fill",
                     )}
                   >
@@ -227,7 +226,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                     onClick={() => go(i + 1)}
                     className={cn(
                       "flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-2xl border border-border-strong bg-surface-1 px-4 py-2 text-left transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-primary/50 lg:min-h-8",
-                      focusRing,
+                      "focus-ring",
                     )}
                   >
                     <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full border border-border-strong font-mono text-xs">
@@ -254,7 +253,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${sha.slice(0, 7)}, analysed at commit ${sha}. Opens the commit on GitHub.`}
-                    className={cn("inline-flex min-h-11 items-center rounded-lg font-mono underline", focusRing)}
+                    className={cn("inline-flex min-h-11 items-center rounded-lg font-mono underline", "focus-ring")}
                   >
                     {sha.slice(0, 7)}
                   </a>
@@ -276,7 +275,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                   href={step.githubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={cn("inline-flex min-h-8 items-center rounded-lg text-primary underline", focusRing)}
+                  className={cn("inline-flex min-h-8 items-center rounded-lg text-primary underline", "focus-ring")}
                 >
                   <span>
                     View <span className="break-all font-mono">{step.path}</span> on GitHub

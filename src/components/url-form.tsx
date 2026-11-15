@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { AnalysisProgress, STAGES } from "@/components/analysis-progress";
 import { OpeningTour } from "@/components/opening-tour";
 import { FailureAlert, RefusalAlert } from "@/components/refusal-alert";
+import { parseTourPath } from "@/web/tour-path";
 import { readTerminalLine, type StreamLine } from "@/web/analysis-stream";
 
 type Status =
@@ -113,9 +114,9 @@ export function UrlForm({ initialUrl = "", onUrlChange }: { initialUrl?: string;
 
     if (terminal?.type === "tour") {
       // A tour that was already built: show the brief panel while the tour page loads.
-      const target = /^\/tour\/([^/]+)\/([^/]+)\/([0-9a-f]{40})$/.exec(terminal.href);
+      const target = parseTourPath(terminal.href);
       if (terminal.cached && target) {
-        setStatus({ kind: "opening", repo: `${target[1]}/${target[2]}`, sha: target[3] });
+        setStatus({ kind: "opening", repo: `${target.owner}/${target.repo}`, sha: target.sha });
         announce("Opening your tour");
       }
       window.location.assign(terminal.href);

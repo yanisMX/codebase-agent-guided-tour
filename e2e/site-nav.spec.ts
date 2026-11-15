@@ -56,8 +56,10 @@ test.describe("navigation bar on every screen (seam 2, story 28a)", () => {
     await expect(page.getByRole("heading", { name: "We couldn't find that tour" })).toBeVisible();
     await expect(bar(page).getByRole("link", { name: "Guided tour" })).toBeVisible();
     await expect(bar(page).getByRole("button", { name: "New analysis" })).toBeVisible();
-    await expect(bar(page).getByRole("link", { name: "fixtures/valid" })).toBeHidden();
-    await expect(bar(page).getByRole("button", { name: "Copy link" })).toBeHidden();
+    await page.waitForLoadState("networkidle");
+    await expect(bar(page).getByRole("link", { name: "fixtures/valid" })).toHaveCount(0);
+    await expect(bar(page).getByRole("button", { name: "Copy link" })).toHaveCount(0);
+    await expect(page.locator("[data-nav-context]")).toHaveCount(0);
   });
 
   test("an invalid tour path never puts its segments in the bar", async ({ page }) => {
@@ -77,6 +79,25 @@ test.describe("navigation bar on every screen (seam 2, story 28a)", () => {
 });
 
 test.describe("New analysis dialog (seam 2, story 28a)", () => {
+  test("a press that starts in the field and is released over the scrim does not close the dialog", async ({ page, request }) => {
+    await openTour(page, request, "fixtures/valid");
+    await bar(page).getByRole("button", { name: "New analysis" }).click();
+    const box = await dialog(page).getByLabel("GitHub repository URL").boundingBox();
+    await page.mouse.move(box!.x + 10, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(5, 700);
+    await page.mouse.up();
+    await expect(dialog(page)).toBeVisible();
+  });
+
+  test("the live region is inside the open modal dialog, where assistive technology can reach it", async ({ page, request }) => {
+    await openTour(page, request, "fixtures/valid");
+    await bar(page).getByRole("button", { name: "New analysis" }).click();
+    await expect(dialog(page)).toBeVisible();
+    // showModal() makes everything outside the dialog inert: a region out there is never announced.
+    await expect(dialog(page).locator('[role="status"][aria-live="polite"]')).toHaveCount(1);
+  });
+
   test("opens from a tour page with a visible label, the field focused, and Esc closes it and returns focus to the button", async ({ page, request }) => {
     await openTour(page, request, "fixtures/valid", "?step=2");
     const trigger = bar(page).getByRole("button", { name: "New analysis" });
