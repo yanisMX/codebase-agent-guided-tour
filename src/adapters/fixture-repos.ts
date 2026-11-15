@@ -23,6 +23,9 @@ export function e2eFixtureRepos(): Record<string, FixtureRepo> {
     // Cache and in-flight sharing: one repository cached before the test, one analysed after the tab is gone.
     "fixtures/cached": { archive: () => buildTarball(tourEntries()) },
     "fixtures/abandoned": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(30)]) },
+    // Daily limits: every analysis of `fresh` is uncached; `limit-cached` has one fixed commit.
+    "fixtures/fresh": { freshShaPerResolve: true, archive: () => buildTarball(tourEntries()) },
+    "fixtures/limit-cached": { archive: () => buildTarball(tourEntries()) },
     "fixtures/flaky": { failAt: "getRepository", failTimes: 1, archive: () => buildTarball(tourEntries()) },
     "fixtures/github-down": { failAt: "getRepository" },
   };

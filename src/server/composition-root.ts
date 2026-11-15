@@ -16,6 +16,15 @@ export function assertFakesAllowed(env: Env): void {
   }
 }
 
+/**
+ * Salt for the HMAC of client IPs (T10). A fixed dev salt only locally and in e2e mode (no Vercel
+ * environment, or fakes on); on Vercel without IP_HASH_SALT there is none, and the core fails closed.
+ */
+export function resolveIpHashSalt(env: Env): string | undefined {
+  if (env.IP_HASH_SALT) return env.IP_HASH_SALT;
+  return env.GUIDED_TOUR_FAKES === "1" || !env.VERCEL_ENV ? "dev-only-ip-hash-salt" : undefined;
+}
+
 /** Without ANTHROPIC_API_KEY no model is reachable: every analysis of a valid repository fails. */
 const unreachableClaude: ClaudePort = {
   async complete() {
@@ -56,9 +65,12 @@ async function build(env: Env): Promise<Analyser> {
       github: createFixtureGitHub(e2eFixtureRepos()),
       claude: createScriptedClaude(e2eModel()),
       store: createMemoryStore(now),
-      config,
+      // The whole e2e suite shares one in-memory store and one clock day: lift the global cap so it
+      // never starves unrelated tests. The per-IP and burst limits stay real (the limit tests use a client IP).
+      config: { ...config, limits: { ...config.limits, globalAnalysesPerDay: 100_000 } },
       now,
       log,
+      ipHashSalt: resolveIpHashSalt(env),
     });
   }
   return createAnalyser({
@@ -70,6 +82,7 @@ async function build(env: Env): Promise<Analyser> {
     config,
     now,
     log,
+    ipHashSalt: resolveIpHashSalt(env),
   });
 }
 

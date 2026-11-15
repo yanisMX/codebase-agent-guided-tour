@@ -1,5 +1,6 @@
 import { parseRepositoryUrl } from "@/core/url";
 import { readArchive } from "@/core/archive";
+import { createLimitsGate } from "@/core/limits";
 import { composeTour } from "@/core/composition";
 import { createUsageMeter, estimateRequestCost } from "@/core/cost";
 import { COMPOSE_SYSTEM, SUMMARISE_SYSTEM, composeUser, summariseUser } from "@/core/prompts";
@@ -31,7 +32,7 @@ async function readCachedTour(store: KeyValueStore, ref: { owner: string; repo: 
 export function createAnalyser(deps: AnalyserDeps): Analyser {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   return {
-    async analyse({ repoUrl, requestId, onProgress }) {
+    async analyse({ repoUrl, clientIp, requestId, onProgress }) {
       const started = deps.now().getTime();
       const finish = (outcome: AnalysisOutcome, extra: Partial<LogLine> = {}): AnalysisOutcome => {
         deps.log({ requestId, outcome: outcome.kind, ...extra, durationMs: deps.now().getTime() - started });
@@ -45,6 +46,12 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       const parsed = parseRepositoryUrl(repoUrl);
       if (!parsed.ok) return refuse({ reason: "invalid_url" });
       const { owner, repo } = parsed;
+
+      // T6 step 1 (ticket 07): burst limit per IP hash, before any GitHub call. Without the salt a client IP cannot be keyed safely: fail closed.
+      const limits = createLimitsGate({ store: deps.store, config: deps.config, now: deps.now, clientIp, salt: deps.ipHashSalt });
+      if (!limits) return finish({ kind: "failed", requestId }, { reason: "ip_hash_salt_missing" });
+      const burstRefusal = await limits.burst();
+      if (burstRefusal) return refuse(burstRefusal);
 
       const metadata = await deps.github.getRepository(owner, repo);
       if (!metadata.ok) return metadata.error === "not_found" ? refuse({ reason: "not_found" }) : upstreamFailure();
@@ -63,7 +70,9 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       const cachedTour = await readCachedTour(deps.store, ref);
       if (cachedTour) return finish({ kind: "tour", tour: cachedTour, cached: true });
 
-      // T6 step 4 (ticket 07): peek the daily IP limit and the global cap here, refuse early.
+      // T6 step 4 (ticket 07): peek the daily IP limit and the global cap, refuse early (nothing is consumed here).
+      const peekRefusal = await limits.peekDaily();
+      if (peekRefusal) return refuse(peekRefusal);
 
       // T6 step 5: in-flight lock. The first request owns it; the others wait for its tour (or for the lock to clear).
       const lockKey = lockKeyOf(ref);
@@ -108,6 +117,12 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
             0,
           ) + estimateRequestCost(deps.config, "sonnet", COMPOSE_SYSTEM.length + composeUser({ repo: repoName, ...structure }, worstSummaries).length);
         if (estimatedCostUsd > deps.config.limits.costPerAnalysisUsd) return refuse({ reason: "too_expensive" }, { ...counts, estimatedCostUsd });
+
+        // T6 step 8 (ticket 07): consume one daily IP slot and one global slot just before the first model call.
+        // Two requests can pass the peek for the last slot; the one whose increment goes over is refused here.
+        const consumeRefusal = await limits.consumeDaily();
+        if (consumeRefusal) return refuse(consumeRefusal, counts);
+
         const measuredNow = () => {
           const totals = meter.totals();
           return {

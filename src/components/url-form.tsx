@@ -15,7 +15,7 @@ type Status =
   | { kind: "checking" }
   | { kind: "analysing"; stage: number; files?: { done: number; total: number }; slow: boolean; waiting: boolean }
   | { kind: "opening"; repo: string; sha: string }
-  | { kind: "refused"; reason: string; count?: unknown }
+  | { kind: "refused"; reason: string; count?: unknown; retryAt?: unknown }
   | { kind: "failed"; requestId?: string }
   | { kind: "offline" };
 
@@ -116,7 +116,7 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
       return;
     }
     if (terminal?.type === "refused") {
-      setStatus({ kind: "refused", reason: terminal.refusal.reason, count: terminal.refusal.count });
+      setStatus({ kind: "refused", reason: terminal.refusal.reason, count: terminal.refusal.count, retryAt: terminal.refusal.retryAt });
       return;
     }
     setStatus({ kind: "failed", requestId: terminal?.requestId });

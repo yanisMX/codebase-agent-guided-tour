@@ -36,10 +36,6 @@ function setup(options: { salt?: string | undefined; config?: AnalysisConfig } =
       },
     },
     "tiny/repo": { sha: "c".repeat(40), archive: () => buildTarball([entry("src/a.ts"), entry("package.json", "{}")]) },
-    "huge/repo": {
-      sha: "d".repeat(40),
-      archive: () => buildTarball(Array.from({ length: 200 }, (_, i) => entry(`src/f${i}.ts`, `// ${"a".repeat(7_490)}\n`))),
-    },
     "many/repo": { sha: "e".repeat(40), archive: () => buildTarball(manySourceFiles(201)) },
   });
   const claude = createScriptedClaude();
@@ -99,10 +95,17 @@ describe("analyse: daily per-IP limit (seam 1, T6)", () => {
     const t = setup();
     expect((await t.analyse("other/repo")).kind).toBe("tour");
     for (let i = 0; i < 5; i++) expect(await t.analyse("other/repo")).toMatchObject({ kind: "tour", cached: true });
-    for (const repo of ["tiny/repo", "huge/repo", "many/repo", "nobody/nothing"]) expect((await t.analyse(repo)).kind).toBe("refused");
+    for (const repo of ["tiny/repo", "many/repo", "nobody/nothing"]) expect((await t.analyse(repo)).kind).toBe("refused");
     // One analysis so far: nine more fit under the limit of ten, the next one does not.
     for (let i = 0; i < 9; i++) expect((await t.analyse()).kind).toBe("tour");
     expect(refusalOf(await t.analyse())).toMatchObject({ reason: "rate_limited" });
+  });
+
+  it("does not consume a slot for a repository refused as too expensive", async () => {
+    const t = setup({ config: { ...config, limits: { ...config.limits, costPerAnalysisUsd: 0.001 } } });
+    for (let i = 0; i < 12; i++) expect(refusalOf(await t.analyse("other/repo"))).toEqual({ reason: "too_expensive" });
+    expect(t.store.keys().filter((k) => k.startsWith("rl:day") || k.startsWith("cap:"))).toEqual([]);
+    expect(t.claude.requests).toEqual([]);
   });
 
   it("serves a cached repository to an IP that has used up its daily slots", async () => {

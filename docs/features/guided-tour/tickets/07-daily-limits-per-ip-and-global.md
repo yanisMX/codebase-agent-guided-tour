@@ -21,3 +21,21 @@ The analysis core limits uncached analyses to 10 per IP per UTC day and 10 in to
 Seam 1 (analysis core with in-memory store, fake clock, given client IPs); seam 2 for the refusal message.
 
 ## Notes
+
+Branch: `ticket/07-daily-limits-per-ip-and-global` (worktree branch `worktree-agent-a5a26438265c03723` was the starting point), main merged in for the $0.30 budget.
+
+Built: `src/core/limits.ts` (limits gate: burst, peek, consume over `store.incr`/`get`), wired in `src/core/analyser.ts` at three marked steps (step 1 burst right after URL validation, step 4 peek after the cache lookup, step 8 consume right after the cost pre-check, inside `analyseHeld`). `AnalyserDeps.ipHashSalt`, `resolveIpHashSalt` in the composition root, `describeRetry` (`src/web/retry-time.ts`), refusal copy for `rate_limited` / `at_capacity` in `refusal-alert.tsx`, `retryAt` passed through `url-form.tsx`. Tests: `src/core/daily-limits.test.ts` (seam 1), `e2e/limits.spec.ts` (seam 2), composition-root and retry-time unit tests. `.env.example` documents `IP_HASH_SALT`.
+
+Decisions:
+- Keys as in the architecture: `rl:burst:<hmac>:<bucket>` (600 s), `rl:day:<hmac>:<YYYYMMDD>` (until next UTC midnight + 1 h, at most 25 h), `cap:day:<YYYYMMDD>` (48 h, holds no personal data; config `ttl.dayCounterGraceSeconds`, `ttl.capSeconds`). `retryAt` of a burst refusal is the end of the 10-minute window.
+- Missing salt with a client IP: `failed` (log reason `ip_hash_salt_missing`) before any GitHub call or store write. Salt rule: `IP_HASH_SALT` if set; fixed dev salt when `GUIDED_TOUR_FAKES=1` or `VERCEL_ENV` is unset; otherwise none (fail closed).
+- No client IP (header absent, so not on Vercel): per-IP limits skipped, global cap still applies. Vercel always sets `x-vercel-forwarded-for`, so this only happens locally and in e2e.
+- Race at the consume step: both counters are incremented; if either goes over, the request is refused as `rate_limited` / `at_capacity`. The over-limit increment is not given back (a refused racer may waste the other counter's slot; negligible).
+- E2E server (fakes mode only) lifts `globalAnalysesPerDay` to 100,000 so the shared in-memory store never starves other tests; per-IP and burst stay real. The `at_capacity` landing test serves the refusal line with `page.route` (seam 2 for the message), the real cap is covered at seam 1.
+- Existing `tour.test.ts` assertions "caches nothing" now filter `tour:` keys, since a consumed slot legitimately writes `cap:day:`.
+- Memory store gained `ttlSecondsLeft(key)` (test support).
+- The IP is never logged; a test checks the log lines for the IP and its hash.
+
+Follow-ups:
+- Atomic increments with TTL on real Upstash are not exercised (tests use the memory store); the Upstash store's `incr` already existed (ticket 04).
+- `retryAt` copy for a burst refusal reuses the daily wording ("10 new tours a day"); acceptable for a rare case.
