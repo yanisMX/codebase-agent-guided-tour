@@ -1,6 +1,6 @@
 # 13: Dark design system, navigation bar and tour page (design v2)
 
-Status: in-progress
+Status: done
 Blocked by: none
 Spec stories: 27, 28, 28a (AC15)
 
