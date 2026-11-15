@@ -35,14 +35,15 @@ const withClock = (clock: { ms: number }, advance: number, inner: Responder): Re
 };
 
 describe("analyse: cost pre-check (seam 1, T6)", () => {
-  it("refuses an analysis whose estimate is over $0.20 as too_expensive with zero model calls", async () => {
-    // 200 files of 7,500 chars: 1.5 MB of source, the largest the limits allow.
+  it("refuses an analysis whose estimate is over the per-analysis budget as too_expensive with zero model calls", async () => {
+    // 200 files of 7,500 chars: 1.5 MB of source, the largest the limits allow, against a $0.20 budget.
     const entries = Array.from({ length: 200 }, (_, i) => entry(`src/f${i}.ts`, `// ${"a".repeat(7_490)}\n`));
-    const { analyse, claude, logs } = setup({ entries });
+    const budget = { ...config, limits: { ...config.limits, costPerAnalysisUsd: 0.2 } };
+    const { analyse, claude, logs } = setup({ entries, config: budget });
     expect(await analyse()).toEqual({ kind: "refused", refusal: { reason: "too_expensive" } });
     expect(claude.requests).toEqual([]);
     expect(logs[0]).toMatchObject({ outcome: "refused", reason: "too_expensive" });
-    expect(logs[0].estimatedCostUsd).toBeGreaterThan(config.limits.costPerAnalysisUsd);
+    expect(logs[0].estimatedCostUsd).toBeGreaterThan(0.2);
   });
 
   it("estimates from ceil(chars / 1.8) per input, max_tokens per output and the config prices", async () => {
@@ -101,8 +102,8 @@ describe("analyse: constant call parameters (seam 1, T6)", () => {
 
 describe("analyse: retry gate on spend and time (seam 1, T6)", () => {
   it("fails without a second Sonnet call when measured spend leaves no room for another composition", async () => {
-    // 70,000 in + 4,096 out is about $0.18 measured; a new composition is estimated at about $0.05.
-    const { analyse, claude, logs } = setup({ sonnet: () => ok(missingTour(), usage(70_000, 4_096)) });
+    // 110,000 in + 4,096 out is about $0.26 measured; a new composition is estimated at about $0.05: over $0.30.
+    const { analyse, claude, logs } = setup({ sonnet: () => ok(missingTour(), usage(110_000, 4_096)) });
     expect(await analyse()).toEqual({ kind: "failed", requestId: "req-1" });
     expect(claude.callsTo(SONNET)).toHaveLength(1);
     expect(logs[0]).toMatchObject({ outcome: "failed", compositionAttempts: 1 });

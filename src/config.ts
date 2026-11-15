@@ -38,7 +38,7 @@ export const config = {
     overviewPartsMin: 2,
     overviewPartsMax: 6,
     codeLinesPerStep: 500,
-    costPerAnalysisUsd: 0.2,
+    costPerAnalysisUsd: 0.3, // user decision 2026-11-15: was 0.20, hono (189 files) was refused at a 0.253 estimate
     analysisDeadlineMs: 280_000,
     githubMetadataTimeoutMs: 10_000,
   },
