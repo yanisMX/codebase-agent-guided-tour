@@ -1,10 +1,12 @@
+import { CodePane } from "@/components/code-pane";
 import { InlineText } from "@/components/inline-text";
+import { highlight } from "@/web/highlight";
 
 /**
  * Static example of one tour step for the landing (ticket 10). The markup follows the tour page
  * (path as heading, "Role in the project", "Why read it now", a labelled scrollable code region)
- * and the text goes through the same `InlineText`. Not highlighted: the tour page's code pane is
- * ticket 09 and, once on main, should replace the code block below. Data is hard-coded, never fetched.
+ * and the text goes through the same `InlineText`. The code goes through the tour page's `CodePane`,
+ * highlighted on the server by Shiki (ticket 12 swapped the static block). Data is hard-coded, never fetched.
  */
 const STEP = {
   path: "src/vanilla.ts",
@@ -45,7 +47,9 @@ export const createStore = (createState) =>
 };
 
 /** Compact: explanation above, code below, in one column (the landing places it beside the headline). */
-export function ExampleStep() {
+export async function ExampleStep() {
+  const lines = await highlight(STEP.code, STEP.path);
+  const totalLines = STEP.code.split("\n").length;
   return (
     <div role="region" aria-label="An example tour step" className="min-w-0 space-y-5 rounded-lg border border-border p-5 sm:p-6">
       <h2 className="sr-only">An example tour step</h2>
@@ -62,16 +66,7 @@ export function ExampleStep() {
           <InlineText text={STEP.why} />
         </p>
       </div>
-      <div
-        role="region"
-        aria-label={`Code of ${STEP.path}`}
-        tabIndex={0}
-        className="max-h-72 min-w-0 overflow-auto rounded-lg border border-border bg-[var(--code-bg)] p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      >
-        <pre className="font-mono text-sm leading-normal">
-          <code>{STEP.code}</code>
-        </pre>
-      </div>
+      <CodePane path={STEP.path} lines={lines} totalLines={totalLines} truncated={false} githubUrl={STEP.githubUrl} compact />
       <p>
         <a href={STEP.githubUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">
           View <span className="font-mono">{STEP.path}</span> on GitHub<span className="sr-only"> (opens in a new tab)</span>

@@ -13,15 +13,23 @@ export function CodePane({
   totalLines,
   truncated,
   githubUrl,
+  compact = false,
 }: {
   path: string;
   lines: CodeLine[];
   totalLines: number;
   truncated: boolean;
   githubUrl: string;
+  /** Inline use (the landing's example): no sticky full-height column, the code region scrolls at 18 rem. */
+  compact?: boolean;
 }) {
   return (
-    <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-[var(--code-bg)] lg:sticky lg:top-[calc(var(--header-h)+var(--stepper-h)+0.5rem)] lg:h-[calc(100dvh-var(--header-h)-var(--stepper-h)-1rem)]">
+    <div
+      className={
+        "flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-[var(--code-bg)]" +
+        (compact ? "" : " lg:sticky lg:top-[calc(var(--header-h)+var(--stepper-h)+0.5rem)] lg:h-[calc(100dvh-var(--header-h)-var(--stepper-h)-1rem)]")
+      }
+    >
       <div className="border-b border-border px-4 py-2 text-sm text-muted-foreground">
         {totalLines} {totalLines === 1 ? "line" : "lines"}
       </div>
@@ -29,7 +37,7 @@ export function CodePane({
         role="region"
         aria-label={`Code of ${path}`}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-auto bg-[var(--code-bg)] max-h-[70dvh] lg:max-h-none"
+        className={"min-h-0 flex-1 overflow-auto bg-[var(--code-bg)] " + (compact ? "max-h-72" : "max-h-[70dvh] lg:max-h-none")}
       >
         <pre className="code-pre font-mono text-sm leading-normal">
           <code>
