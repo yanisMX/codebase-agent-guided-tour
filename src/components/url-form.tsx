@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AnalysisProgress, STAGES } from "@/components/analysis-progress";
+import { OpeningTour } from "@/components/opening-tour";
 import { FailureAlert, RefusalAlert } from "@/components/refusal-alert";
 import { readTerminalLine, type StreamLine } from "@/web/analysis-stream";
 
@@ -13,6 +14,7 @@ type Status =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "analysing"; stage: number; files?: { done: number; total: number }; slow: boolean; waiting: boolean }
+  | { kind: "opening"; repo: string; sha: string }
   | { kind: "refused"; reason: string; count?: unknown }
   | { kind: "failed"; requestId?: string }
   | { kind: "offline" };
@@ -42,6 +44,7 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
   // Focus after the commit, so the field is no longer read-only and the alert exists.
   useEffect(() => {
     if (status.kind === "analysing") progressRef.current?.focus();
+    else if (status.kind === "opening") progressRef.current?.focus();
     else if (status.kind === "refused" && status.reason === "invalid_url") inputRef.current?.focus();
     else if (status.kind === "refused" || status.kind === "failed" || status.kind === "offline") alertRef.current?.focus();
     else if (status.kind === "idle" && focusFieldRef.current) inputRef.current?.focus();
@@ -103,6 +106,12 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
     if (controller.signal.aborted) return;
 
     if (terminal?.type === "tour") {
+      // A tour that was already built: show the brief panel while the tour page loads.
+      const target = /^\/tour\/([^/]+)\/([^/]+)\/([0-9a-f]{40})$/.exec(terminal.href);
+      if (terminal.cached && target) {
+        setStatus({ kind: "opening", repo: `${target[1]}/${target[2]}`, sha: target[3] });
+        setAnnouncement("Opening your tour");
+      }
       window.location.assign(terminal.href);
       return;
     }
@@ -127,6 +136,15 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
       {announcement}
     </p>
   );
+
+  if (status.kind === "opening") {
+    return (
+      <div>
+        {live}
+        <OpeningTour repo={status.repo} sha={status.sha} headingRef={progressRef} />
+      </div>
+    );
+  }
 
   if (status.kind === "analysing") {
     return (
