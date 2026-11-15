@@ -15,7 +15,7 @@ const hmac = (ip: string) => createHmac("sha256", SALT).update(ip).digest("hex")
 const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 /** Seam 1: fixture GitHub, scripted Claude, in-memory store, fake clock, given client IPs. */
-function setup(options: { salt?: string | undefined; config?: AnalysisConfig } = {}) {
+function setup(options: { salt?: string | undefined; config?: AnalysisConfig; onVercel?: boolean } = {}) {
   const clock = { ms: START };
   const now = () => new Date(clock.ms);
   let gate: Promise<void> = Promise.resolve();
@@ -49,6 +49,7 @@ function setup(options: { salt?: string | undefined; config?: AnalysisConfig } =
     now,
     log: (l) => logs.push(l),
     ipHashSalt: "salt" in options ? options.salt : SALT,
+    onVercel: options.onVercel,
     sleep: async (ms) => {
       await nextTurn();
       clock.ms += ms;
@@ -211,5 +212,20 @@ describe("analyse: what the limits store (seam 1, T10)", () => {
     for (let i = 0; i < 10; i++) expect((await t.analyse("fresh/repo", null)).kind).toBe("tour");
     expect(t.store.keys().filter((k) => k.startsWith("rl:"))).toEqual([]);
     expect(refusalOf(await t.analyse("fresh/repo", null))).toMatchObject({ reason: "at_capacity" });
+  });
+
+  it("on Vercel, a request with no client IP falls into one shared unknown bucket, stored only as an HMAC", async () => {
+    const t = setup({ onVercel: true, config: { ...config, limits: { ...config.limits, globalAnalysesPerDay: 100 } } });
+    for (let i = 0; i < 10; i++) expect((await t.analyse("fresh/repo", null)).kind).toBe("tour");
+    expect(refusalOf(await t.analyse("fresh/repo", null))).toMatchObject({ reason: "rate_limited" });
+    expect(t.store.keys().filter((k) => k.startsWith("rl:day:"))).toEqual([`rl:day:${hmac("unknown")}:20261115`]);
+    expect(t.store.keys().join(" ")).not.toContain("unknown");
+    expect((await t.analyse("fresh/repo", "198.51.100.9")).kind).toBe("tour");
+  });
+
+  it("on Vercel without a salt, a request with no client IP fails closed", async () => {
+    const t = setup({ onVercel: true, salt: undefined });
+    expect(await t.analyse("fresh/repo", null)).toEqual({ kind: "failed", requestId: "req-1" });
+    expect(t.github.calls).toEqual([]);
   });
 });

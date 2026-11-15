@@ -23,17 +23,20 @@ export type LimitsGate = {
 };
 
 /**
- * `clientIp` null means the request did not come through Vercel (local, e2e): the per-IP limits are
- * skipped, the global cap still applies. Returns `null` when an IP is given but no salt is configured.
+ * `clientIp` null on a non-Vercel run (local, e2e) skips the per-IP limits; the global cap still applies.
+ * On Vercel (`onVercel`) a missing IP is one shared "unknown" bucket, so the limits cannot be skipped
+ * by stripping the header (T6). Returns `null` when a key is needed but no salt is configured.
  */
 export function createLimitsGate(args: {
   store: KeyValueStore;
   config: AnalysisConfig;
   now: () => Date;
   clientIp: string | null;
+  onVercel?: boolean;
   salt: string | undefined;
 }): LimitsGate | null {
-  const { store, config, now, clientIp, salt } = args;
+  const { store, config, now, salt } = args;
+  const clientIp = args.clientIp ?? (args.onVercel ? "unknown" : null);
   if (clientIp !== null && !salt) return null;
   const ipHash = clientIp === null ? null : createHmac("sha256", salt as string).update(clientIp).digest("hex");
   const { limits, ttl } = config;

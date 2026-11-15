@@ -54,6 +54,8 @@ test.describe("landing content and layout (seam 2)", () => {
     const code = proof.getByRole("region", { name: "Code of src/vanilla.ts" });
     await expect(code).toHaveAttribute("tabindex", "0");
     await expect(code).toContainText("createStore");
+    // Highlighted on the server by Shiki (the real CodePane): coloured token spans.
+    expect(await code.locator(".tok").count()).toBeGreaterThan(20);
     await expect(page.locator("img")).toHaveCount(0);
 
     // Limits, stated plainly.

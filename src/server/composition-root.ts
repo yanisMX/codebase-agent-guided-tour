@@ -71,6 +71,7 @@ async function build(env: Env): Promise<Analyser> {
       now,
       log,
       ipHashSalt: resolveIpHashSalt(env),
+      onVercel: Boolean(env.VERCEL_ENV),
     });
   }
   return createAnalyser({
@@ -83,6 +84,7 @@ async function build(env: Env): Promise<Analyser> {
     now,
     log,
     ipHashSalt: resolveIpHashSalt(env),
+    onVercel: Boolean(env.VERCEL_ENV),
   });
 }
 

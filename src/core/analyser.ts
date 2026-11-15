@@ -48,7 +48,7 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       const { owner, repo } = parsed;
 
       // T6 step 1 (ticket 07): burst limit per IP hash, before any GitHub call. Without the salt a client IP cannot be keyed safely: fail closed.
-      const limits = createLimitsGate({ store: deps.store, config: deps.config, now: deps.now, clientIp, salt: deps.ipHashSalt });
+      const limits = createLimitsGate({ store: deps.store, config: deps.config, now: deps.now, clientIp, onVercel: deps.onVercel, salt: deps.ipHashSalt });
       if (!limits) return finish({ kind: "failed", requestId }, { reason: "ip_hash_salt_missing" });
       const burstRefusal = await limits.burst();
       if (burstRefusal) return refuse(burstRefusal);
