@@ -71,8 +71,9 @@ export function createLimitsGate(args: {
     async consumeDaily() {
       const k = keys();
       const ipCount = ipHash === null ? 0 : await store.incr(k.ip, k.ipTtl);
-      const capCount = await store.incr(k.cap, ttl.capSeconds);
+      // An IP already over its limit takes no global slot: it is refused and would never give it back.
       if (ipCount > limits.analysesPerIpPerDay) return { reason: "rate_limited", retryAt: tomorrow(k.ms) };
+      const capCount = await store.incr(k.cap, ttl.capSeconds);
       if (capCount > limits.globalAnalysesPerDay) return { reason: "at_capacity", retryAt: tomorrow(k.ms) };
       return null;
     },
