@@ -19,6 +19,8 @@ export type FixtureRepo = {
   contentLength?: number | null;
   /** Make a GitHub call fail the way an outage does. */
   failAt?: "getRepository" | "resolveCommit" | "openArchive";
+  /** With `failAt`: fail only the first n times that call is made, then behave (a flaky outage). */
+  failTimes?: number;
   /** Called once per opened archive with the number of bytes the consumer has pulled so far. */
   chunkBytes?: number;
 };
@@ -30,6 +32,14 @@ const DEFAULT_SHA = "0123456789abcdef0123456789abcdef01234567";
 export function createFixtureGitHub(repos: Record<string, FixtureRepo> = {}): FixtureGitHub {
   const calls: string[] = [];
   let served = 0;
+  const failures = new Map<string, number>();
+  const fails = (key: string, r: FixtureRepo, at: NonNullable<FixtureRepo["failAt"]>) => {
+    if (r.failAt !== at) return false;
+    if (r.failTimes === undefined) return true;
+    const seen = failures.get(key) ?? 0;
+    failures.set(key, seen + 1);
+    return seen < r.failTimes;
+  };
   const find = (owner: string, repo: string) => repos[`${owner}/${repo}`.toLowerCase()];
   return {
     calls,
@@ -38,7 +48,7 @@ export function createFixtureGitHub(repos: Record<string, FixtureRepo> = {}): Fi
       calls.push(`getRepository ${owner}/${repo}`);
       const r = find(owner, repo);
       if (!r) return { ok: false, error: "not_found" };
-      if (r.failAt === "getRepository") return { ok: false, error: "upstream_error" };
+      if (fails(`${owner}/${repo}`, r, "getRepository")) return { ok: false, error: "upstream_error" };
       return {
         ok: true,
         owner: r.owner ?? owner,
@@ -52,14 +62,14 @@ export function createFixtureGitHub(repos: Record<string, FixtureRepo> = {}): Fi
       calls.push(`resolveCommit ${owner}/${repo}@${branch}`);
       const r = find(owner, repo);
       if (!r) return { ok: false, error: "not_found" };
-      if (r.failAt === "resolveCommit") return { ok: false, error: "upstream_error" };
+      if (fails(`${owner}/${repo}`, r, "resolveCommit")) return { ok: false, error: "upstream_error" };
       return { ok: true, sha: r.sha ?? DEFAULT_SHA };
     },
     async openArchive(owner, repo, sha) {
       calls.push(`openArchive ${owner}/${repo}@${sha}`);
       const r = find(owner, repo);
       if (!r?.archive) return { ok: false, error: "not_found" };
-      if (r.failAt === "openArchive") return { ok: false, error: "upstream_error" };
+      if (fails(`${owner}/${repo}`, r, "openArchive")) return { ok: false, error: "upstream_error" };
       const bytes = await r.archive();
       const size = r.chunkBytes ?? 16 * 1024;
       let offset = 0;

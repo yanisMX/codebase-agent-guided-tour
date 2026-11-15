@@ -44,8 +44,8 @@ test.describe("landing form (seam 2)", () => {
       await page.getByRole("button", { name: "Show me the tour" }).click();
       const alert = page.getByRole("alert").filter({ hasText: heading });
       await expect(alert).toBeVisible();
-      await expect(alert).toBeFocused();
-      await expect(alert.locator("..")).toContainText(body);
+      await expect(alert.getByRole("heading", { name: heading })).toBeFocused();
+      await expect(alert).toContainText(body);
       await expect(field).toHaveValue(`https://github.com/${repo}`);
       await page.getByRole("button", { name: "Edit URL" }).click();
       await expect(field).toBeFocused();

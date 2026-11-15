@@ -93,9 +93,20 @@ export function wellBehavedModel(options: { hostileText?: boolean; steps?: numbe
  */
 export function e2eModel(): { haiku: Responder; sonnet: Responder } {
   const good = wellBehavedModel({ hostileText: true });
+  let slowCalls = 0;
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   return {
-    haiku: good.haiku,
-    sonnet: (req, index) => {
+    haiku: async (req, index) => {
+      // Scripted timing for the progress tests. The three parallel batches of `fixtures/slow` finish
+      // 0.7 s apart, so the "n of N files" count grows; a stalled analysis holds its summaries for 20 s.
+      if (req.user.includes("<repository>fixtures/stalled</repository>")) await sleep(20_000);
+      if (req.user.includes("<repository>fixtures/slow</repository>")) {
+        await sleep(700 * (1 + (slowCalls++ % 3)));
+      }
+      return good.haiku(req, index);
+    },
+    sonnet: async (req, index) => {
+      if (req.user.includes("<repository>fixtures/slow</repository>")) await sleep(1_500);
       if (req.user.includes("<repository>fixtures/bad-model</repository>")) {
         return ok(tourOf(Array.from({ length: 5 }, (_, i) => ({ path: `src/missing-${i}.ts` }))));
       }
