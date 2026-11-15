@@ -1,6 +1,6 @@
 # 10: Landing page that explains the product in a few seconds
 
-Status: in-progress
+Status: done
 Blocked by: 08
 Spec stories: 25, 26, 27, 28
 
@@ -37,3 +37,5 @@ Follow-ups:
 - Ticket 12 must cache `pmndrs/zustand` so the example works.
 - `.taste-skill/` (gate state) is untracked and not committed.
 - Manual VoiceOver pass still due (design.md).
+
+- Orchestrator, 2026-11-15: merged after ticket 09 (globals.css conflict resolved by keeping both blocks); main passes 183 Vitest and 111 Playwright tests. Accepted: taste gate OPEN 19 where design.md wins. Follow-up: swap the static code in `example-step.tsx` for the real `CodePane` now that ticket 09 is on main.
