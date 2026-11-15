@@ -19,7 +19,7 @@ export function CodePane({
   totalLines: number;
   truncated: boolean;
   githubUrl: string;
-  /** Inline use (the landing's example): no sticky full-height column, the code region scrolls at 18 rem. */
+  /** Inline use (the landing's example): no sticky full-height column, the code region scrolls at 12 to 13 rem, 13 px type. */
   compact?: boolean;
 }) {
   return (
@@ -36,9 +36,9 @@ export function CodePane({
         role="region"
         aria-label={`Code of ${path}`}
         tabIndex={0}
-        className={"min-h-0 flex-1 overflow-auto bg-[var(--code-bg)] " + (compact ? "max-h-72" : "max-h-[70dvh] lg:max-h-none")}
+        className={"min-h-0 flex-1 overflow-auto bg-[var(--code-bg)] " + (compact ? "max-h-48 lg:max-h-52" : "max-h-[70dvh] lg:max-h-none")}
       >
-        <pre className="code-pre font-mono text-sm leading-normal">
+        <pre className={"code-pre font-mono leading-normal " + (compact ? "text-[13px]" : "text-sm")}>
           <code>
             {lines.map((line, i) => (
               <span key={i}>

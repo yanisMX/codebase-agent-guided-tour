@@ -19,26 +19,43 @@ export default function Home() {
   return (
     <>
       <main id="main">
-        <section className="py-12 sm:py-16 lg:flex lg:min-h-[calc(100svh-3.5rem)] lg:items-center">
-          <div className={`${WRAP} ${SPLIT} lg:items-start`}>
-            <div className="space-y-6 lg:col-span-6">
-              <h1
+        <section
+          data-hero
+          aria-label="Introduction"
+          className="on-glow relative isolate overflow-hidden py-12 sm:py-16 lg:flex lg:min-h-[calc(100svh-3.5rem)] lg:items-center"
+        >
+          <div data-glow aria-hidden="true" className="hero-glow" />
+          <div aria-hidden="true" className="hero-grid" />
+          <div className={`${WRAP} ${SPLIT} lg:items-center`}>
+            <div className="lg:col-span-6">
+              <p
                 data-enter
                 style={{ "--i": 0 } as React.CSSProperties}
-                className="text-balance text-[clamp(2.5rem,5vw+0.5rem,3.5rem)] font-semibold leading-[1.05] tracking-tight"
+                className="mb-6 inline-flex min-h-8 items-center gap-2 rounded-full border border-border-strong bg-white/[0.04] px-3 text-sm text-muted-foreground"
+              >
+                <b className="font-semibold text-primary">Free</b> No account, public repositories
+              </p>
+              <h1
+                data-enter
+                style={{ "--i": 1 } as React.CSSProperties}
+                className="text-balance text-[clamp(2.5rem,5.6vw+0.4rem,4.5rem)] font-[650] leading-[1.02] tracking-[-0.035em]"
               >
                 Know where to start reading <span className="grad-text">any TypeScript repo.</span>
               </h1>
-              <p data-enter style={{ "--i": 1 } as React.CSSProperties} className="max-w-[60ch] text-lg text-muted-foreground">
+              <p data-enter style={{ "--i": 2 } as React.CSSProperties} className="mt-5 max-w-[56ch] text-lg text-muted-foreground sm:text-[1.15rem]">
                 Paste a public GitHub repository. Get a guided tour of 5 to 10 files, from the entry point to the core, with the code
                 next to the explanation.
               </p>
-              <div data-enter style={{ "--i": 2 } as React.CSSProperties} className="pt-2">
+              <div data-enter style={{ "--i": 3 } as React.CSSProperties} className="mt-8 max-w-xl">
                 <UrlForm />
               </div>
             </div>
-            <div data-enter style={{ "--i": 3 } as React.CSSProperties} className="min-w-0 lg:col-span-6">
-              <ExampleStep />
+            <div data-enter style={{ "--i": 3 } as React.CSSProperties} className="relative min-w-0 lg:col-span-6">
+              <div data-frame-back aria-hidden="true" className="frame-back frame-back-1" />
+              <div data-frame-back aria-hidden="true" className="frame-back frame-back-2" />
+              <div data-frame-ring className="frame-ring">
+                <ExampleStep />
+              </div>
             </div>
           </div>
         </section>
