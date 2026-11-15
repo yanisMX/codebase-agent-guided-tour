@@ -1,6 +1,6 @@
 # 01: Spike: measure analysis duration and cost on real repositories
 
-Status: in-progress
+Status: done
 Blocked by: None
 Spec stories: 29, 8
 
