@@ -1,12 +1,37 @@
 import { notFound } from "next/navigation";
 import { TourView } from "@/components/tour-view";
 import { getAnalyser } from "@/server/composition-root";
+import { highlight } from "@/web/highlight";
 
-export default async function TourPage({ params }: { params: Promise<{ owner: string; repo: string; sha: string }> }) {
+/** `?step=N` with N in 1..total selects a step; anything else (absent, 0, text, out of range) is the overview. */
+function parseStep(value: string | string[] | undefined, total: number): number {
+  if (typeof value !== "string" || !/^[0-9]{1,2}$/.test(value)) return 0;
+  const step = Number(value);
+  return step >= 1 && step <= total ? step : 0;
+}
+
+export default async function TourPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ owner: string; repo: string; sha: string }>;
+  searchParams: Promise<{ step?: string | string[] }>;
+}) {
   const { owner, repo, sha } = await params;
   // loadTour validates the segments and the stored record; anything invalid or absent is null.
   const tour = await (await getAnalyser()).loadTour({ owner, repo, sha });
   if (!tour) notFound();
-  const { repo: tourRepo, overview, steps } = tour;
-  return <TourView tour={{ repo: tourRepo, overview, steps }} />;
+  const { step } = await searchParams;
+  // Highlighting happens here, on the server: the client gets tokens, not a highlighter and not HTML (T4).
+  const steps = await Promise.all(
+    tour.steps.map(async ({ path, label, role, why, githubUrl, code }) => ({
+      path,
+      label,
+      role,
+      why,
+      githubUrl,
+      code: { lines: await highlight(code.text, path), totalLines: code.totalLines, truncated: code.truncated },
+    })),
+  );
+  return <TourView tour={{ repo: tour.repo, overview: tour.overview, steps }} initialStep={parseStep(step, steps.length)} />;
 }
