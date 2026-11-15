@@ -1,6 +1,6 @@
 # 09: Tour reading experience: highlighted code, navigation, shareable link
 
-Status: in-progress
+Status: done
 Blocked by: 04
 Spec stories: 11, 16, 17, 18, 19, 20, 21, 26, 27, 28
 

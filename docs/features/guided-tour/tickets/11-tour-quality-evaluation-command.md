@@ -1,6 +1,6 @@
 # 11: Tour quality evaluation command
 
-Status: in-progress
+Status: done
 Blocked by: 05
 Spec stories: 34
 
