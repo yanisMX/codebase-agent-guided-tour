@@ -1,5 +1,5 @@
 import type { FixtureRepo } from "@/adapters/fixture-github";
-import { buildTarball, entry, hostilePathEntries, injectionEntries, manySourceFiles, tourEntries, validEntries } from "../../test/fixtures/archives";
+import { buildTarball, entry, hostilePathEntries, injectionEntries, manySourceFiles, readingEntries, tourEntries, validEntries } from "../../test/fixtures/archives";
 
 /**
  * The repositories the fixture GitHub serves in e2e mode (GUIDED_TOUR_FAKES=1). Keys are lowercase
@@ -8,6 +8,7 @@ import { buildTarball, entry, hostilePathEntries, injectionEntries, manySourceFi
 export function e2eFixtureRepos(): Record<string, FixtureRepo> {
   return {
     "fixtures/valid": { archive: () => buildTarball(tourEntries()) },
+    "fixtures/reading": { archive: () => buildTarball(readingEntries()) },
     "fixtures/bad-model": { archive: () => buildTarball(tourEntries()) },
     "fixtures/injection": { archive: () => buildTarball(injectionEntries()) },
     "fixtures/hostile-path": { archive: () => buildTarball(hostilePathEntries()) },

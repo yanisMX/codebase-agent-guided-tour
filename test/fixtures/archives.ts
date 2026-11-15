@@ -63,6 +63,47 @@ export function tourEntries(): FixtureEntry[] {
   ];
 }
 
+/** 600 numbered lines: over the 500-line excerpt limit. Line n reads `export const v<n> = <n>;`. */
+export const LONG_FILE = Array.from({ length: 600 }, (_, i) => `export const v${i + 1} = ${i + 1};`).join("\n") + "\n";
+
+/** Every kind of token the highlighter colours, for the contrast check (comments, strings, regex, JSX, types). */
+export const RICH_FILE = `// A comment about the store
+/** A doc comment with @param tags */
+import React, { useState } from "react";
+import type { Id } from "./types";
+
+export interface Options<T extends Id = string> {
+  readonly name: string;
+  retries?: number;
+}
+
+const PATTERN = /^[a-z]+\d{2,}$/giu;
+const message = \`hello \${PATTERN.test("abc12") ? "yes" : 'no'} world\`;
+
+enum Mode { Fast = 1, Slow = 2 }
+
+export abstract class Store<T> {
+  static count = 0x1f + 1_000 + 3.14e2;
+  #secret: T | null = null;
+  constructor(private readonly options: Options) {}
+  protected abstract load(id: Id): Promise<T>;
+  async get(id: Id): Promise<T | undefined> {
+    if (!id || id === null) throw new TypeError("missing id");
+    for (const key of Object.keys(this.options)) {
+      switch (key) { case "name": break; default: continue; }
+    }
+    return (await this.load(id)) ?? undefined;
+  }
+}
+
+export function Counter({ start = 0 }: { start?: number }) {
+  const [n, setN] = useState<number>(start);
+  return <button type="button" className="count" onClick={() => setN(n + 1)}>{message}: {n}</button>;
+}
+
+export const mode: Mode = Mode.Fast;
+`;
+
 export const TOUR_PATHS = [
   "lib/helpers.js",
   "lib/util.js",
@@ -103,3 +144,8 @@ export function gzipBomb(megabytes: number): Buffer {
 }
 
 export { file as entry };
+
+/** A repository with a long file (step 1) and a token-rich file (step 2) for the reading-experience tests. */
+export function readingEntries(): FixtureEntry[] {
+  return [...tourEntries(), file("lib/a-long.ts", LONG_FILE), file("lib/b-rich.tsx", RICH_FILE)];
+}

@@ -32,7 +32,7 @@ test.describe("submit to tour (seam 2)", () => {
     await page.getByRole("button", { name: "Start the tour" }).click();
     const seen: string[] = [];
     for (let n = 1; n <= 6; n++) {
-      await expect(page.getByText(`Step ${n} of 6`)).toBeVisible();
+      await expect(page.getByText(`Step ${n} of 6`, { exact: true })).toBeVisible();
       const path = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
       expect(path).toMatch(/^(src|lib)\//);
       seen.push(path);
@@ -49,7 +49,7 @@ test.describe("submit to tour (seam 2)", () => {
 
     // Previous goes back; on step 1 it reads "Overview".
     await page.getByRole("button", { name: "Previous" }).click();
-    await expect(page.getByText("Step 5 of 6")).toBeVisible();
+    await expect(page.getByText("Step 5 of 6", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "Finish" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Overview of valid" })).toBeVisible();
@@ -59,7 +59,7 @@ test.describe("submit to tour (seam 2)", () => {
     await submit(page, "fixtures/valid");
     await page.getByRole("button", { name: "Start the tour" }).click();
     await expect(page.locator("pre code")).toContainText("export");
-    await page.getByRole("button", { name: "Overview" }).click();
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Overview of valid" })).toBeVisible();
   });
 
@@ -125,6 +125,7 @@ test.describe("submit to tour (seam 2)", () => {
     const consoleMessages: string[] = [];
     page.on("console", (m) => consoleMessages.push(m.text()));
     await submit(page, "fixtures/valid");
+    await expect(page).toHaveURL(`/tour/fixtures/valid/${SHA}`); // let the client navigation finish before reloading
     const response = await page.goto(`/tour/fixtures/valid/${SHA}`);
     expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
     expect(response?.headers()["x-content-type-options"]).toBe("nosniff");

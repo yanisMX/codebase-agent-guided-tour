@@ -191,6 +191,39 @@ describe("analyse: the tour validator (seam 1, T1)", () => {
   });
 });
 
+describe("loadTour: not-found cases never reach GitHub or Claude (seam 1)", () => {
+  it("returns null for an unknown, malformed or expired tour URL without any upstream call", async () => {
+    let clock = new Date("2026-11-15T10:00:00Z").getTime();
+    const github = createFixtureGitHub({});
+    const claude = createScriptedClaude();
+    const store = createMemoryStore(() => new Date(clock));
+    const analyser = createAnalyser({ github, claude, store, config, now: () => new Date(clock), log: () => {} });
+    // Expired: a valid record whose TTL has passed.
+    const { analyser: seeded, store: seededStore } = setup();
+    await seeded.analyse({ repoUrl: URL, clientIp: null, requestId: "req-1" });
+    const record = await seededStore.get(`tour:v1:owner/repo@${SHA}`);
+    expect(record).not.toBeNull();
+    await store.set(`tour:v1:owner/repo@${SHA}`, record as string, 60);
+    expect(await analyser.loadTour({ owner: "owner", repo: "repo", sha: SHA })).not.toBeNull();
+    clock += 61_000;
+    expect(await analyser.loadTour({ owner: "owner", repo: "repo", sha: SHA })).toBeNull();
+    // Unknown and malformed.
+    for (const ref of [
+      { owner: "owner", repo: "repo", sha: "b".repeat(40) },
+      { owner: "owner", repo: "repo", sha: "abc123" },
+      { owner: "owner", repo: "repo", sha: "A".repeat(40) },
+      { owner: "owner", repo: "repo", sha: `${"a".repeat(39)}%2f` },
+      { owner: "own er", repo: "repo", sha: SHA },
+      { owner: "owner", repo: "re/po", sha: SHA },
+      { owner: "", repo: "", sha: "" },
+    ]) {
+      expect(await analyser.loadTour(ref)).toBeNull();
+    }
+    expect(github.calls).toEqual([]);
+    expect(claude.requests).toEqual([]);
+  });
+});
+
 describe("analyse: prompt shape (seam 1, T1)", () => {
   it("puts instructions only in the system prompt and every file and summary in the user turn, wrapped with its path, with no tools", async () => {
     const { analyse, claude } = setup({ entries: injectionEntries() });

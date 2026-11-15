@@ -57,3 +57,69 @@ body {
   font-size: 1rem;
   line-height: 1.6;
 }
+
+/* Tour page (design.md, Handoff: Layout and States). Sticky bars never cover a focused element (2.4.11). */
+html {
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: 5rem;
+}
+
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-top: 8rem;
+    scroll-padding-bottom: 1rem;
+  }
+}
+
+/* Code: tokens carry a light and a dark colour (Shiki dual themes); the media query picks one. */
+.code-pre {
+  width: max-content;
+  min-width: 100%;
+  padding: 0.75rem 1rem 0.75rem 0;
+  tab-size: 2;
+}
+
+.code-pre code {
+  counter-reset: line;
+}
+
+.line::before {
+  counter-increment: line;
+  content: counter(line);
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  width: 3.5rem;
+  margin-right: 1rem;
+  padding-right: 0.75rem;
+  text-align: right;
+  color: var(--muted-foreground);
+  background: var(--code-bg);
+  user-select: none;
+}
+
+.tok {
+  color: var(--tok-light);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tok {
+    color: var(--tok-dark);
+  }
+}
+
+/* The explanation fades in on a step change, never under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .step-fade {
+    animation: step-fade 150ms ease-out;
+  }
+}
+
+@keyframes step-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
