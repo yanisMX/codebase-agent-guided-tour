@@ -226,7 +226,13 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
         };
         // The record must satisfy the schema before it is stored: nothing else is ever cached.
         if (!GuidedTourSchema.safeParse(tour).success) return finish({ kind: "failed", requestId }, { reason: "invalid_record", ...measured });
-        await store.set(tourKey({ owner: metadata.owner, repo: metadata.name, sha }), JSON.stringify(tour), deps.config.ttl.tourSeconds);
+        try {
+          await store.set(tourKey({ owner: metadata.owner, repo: metadata.name, sha }), JSON.stringify(tour), deps.config.ttl.tourSeconds);
+        } catch (error) {
+          // The model calls already cost money: the log line keeps the measured usage.
+          if (error instanceof StoreFailure) return finish({ kind: "failed", requestId }, { reason: "store_error", ...measured });
+          throw error;
+        }
         return finish({ kind: "tour", tour, cached: false }, measured);
 
       };
