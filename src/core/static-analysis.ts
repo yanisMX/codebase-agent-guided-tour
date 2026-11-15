@@ -21,7 +21,7 @@ const MAX_ENTRY_POINTS = 20;
 export function extractSpecifiers(source: string): string[] {
   const found = new Set<string>();
   const patterns = [
-    /\b(?:import|export)\s+(?:type\s+)?[^"'`;]*?\bfrom\s*["']([^"'\n]+)["']/g,
+    /\b(?:import|export)\s+(?:type\s+)?[^"'`;]{0,1000}?\bfrom\s*["']([^"'\n]+)["']/g,
     /\bimport\s*["']([^"'\n]+)["']/g,
     /\bimport\s*\(\s*["']([^"'\n]+)["']\s*\)/g,
     /\brequire\s*\(\s*["']([^"'\n]+)["']\s*\)/g,

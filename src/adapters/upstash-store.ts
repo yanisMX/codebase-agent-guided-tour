@@ -2,7 +2,7 @@ import { Redis } from "@upstash/redis";
 import type { KeyValueStore } from "@/core/types";
 
 /** The part of the Upstash client the store uses; tests pass a stand-in at this system boundary. */
-export type RedisLike = Pick<Redis, "get" | "set" | "incr" | "expire" | "del">;
+export type RedisLike = Pick<Redis, "get" | "set" | "incr" | "del">;
 
 export function createUpstashClient(url: string, token: string): RedisLike {
   // Values are strings (tour JSON included): turn off the client's automatic JSON parsing.
@@ -23,9 +23,10 @@ export function createUpstashStore(redis: RedisLike): KeyValueStore {
       return (await redis.set(key, value, { ex: ttlSeconds, nx: true })) === "OK";
     },
     async incr(key, ttlSeconds) {
-      const count = await redis.incr(key);
-      if (count === 1) await redis.expire(key, ttlSeconds);
-      return count;
+      // SET NX EX creates the key with its expiry in one command; INCR keeps the TTL. There is never
+      // a counter without an expiry, and no second command whose failure could leave one (T10).
+      await redis.set(key, "0", { ex: ttlSeconds, nx: true });
+      return redis.incr(key);
     },
     async del(key) {
       await redis.del(key);

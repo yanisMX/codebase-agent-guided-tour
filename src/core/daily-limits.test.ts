@@ -175,6 +175,22 @@ describe("analyse: the last daily slot (seam 1, T6 race)", () => {
   });
 });
 
+describe("analyse: a refused race loser (seam 1, T6)", () => {
+  it("does not burn a global slot when its own IP is already over the daily limit", async () => {
+    const t = setup({ config: { ...config, limits: { ...config.limits, globalAnalysesPerDay: 100 } } });
+    for (let i = 0; i < 9; i++) await t.analyse();
+    const release = t.hold();
+    const a = t.analyse("fresh/repo");
+    const b = t.analyse("other/repo");
+    for (let i = 0; i < 5; i++) await nextTurn();
+    release();
+    const outcomes = await Promise.all([a, b]);
+    expect(outcomes.map((o) => o.kind).sort()).toEqual(["refused", "tour"]);
+    // Ten analyses ran (9 + the winner); the refused loser took no global slot.
+    expect(await t.store.get("cap:day:20261115")).toBe("10");
+  });
+});
+
 describe("analyse: what the limits store (seam 1, T10)", () => {
   it("keys the counters by the HMAC of the IP, never the raw IP, each with a TTL of at most 25 hours", async () => {
     const t = setup();

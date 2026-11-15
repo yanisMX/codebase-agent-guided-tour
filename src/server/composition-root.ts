@@ -32,15 +32,23 @@ const unreachableClaude: ClaudePort = {
   },
 };
 
+const unavailable = async (): Promise<never> => {
+  throw new Error("no shared store configured");
+};
+const unavailableStore: KeyValueStore = { get: unavailable, set: unavailable, setIfAbsent: unavailable, incr: unavailable, del: unavailable };
+
 /**
  * Upstash Redis when both its variables are set (UPSTASH_REDIS_REST_*, or the KV_REST_API_* names the
- * Vercel Marketplace integration creates); otherwise the in-memory store (local development,
- * e2e mode, and production until the database is provisioned: tours then live per instance only).
+ * Vercel Marketplace integration creates); otherwise the in-memory store (local development and
+ * e2e mode only). On Vercel without the variables every call fails (fail closed).
  */
 export function createStore(env: Env, now: () => Date, makeClient: (url: string, token: string) => RedisLike = createUpstashClient): KeyValueStore {
   const url = env.UPSTASH_REDIS_REST_URL ?? env.KV_REST_API_URL;
   const token = env.UPSTASH_REDIS_REST_TOKEN ?? env.KV_REST_API_TOKEN;
-  return url && token ? createUpstashStore(makeClient(url, token)) : createMemoryStore(now);
+  if (url && token) return createUpstashStore(makeClient(url, token));
+  // On Vercel the memory store would give per-instance limits only: fail closed (T6). The analyser logs `store_error`.
+  if (env.VERCEL_ENV) return unavailableStore;
+  return createMemoryStore(now);
 }
 
 /**

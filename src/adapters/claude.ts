@@ -25,7 +25,9 @@ export function createClaudeAdapter(options: { apiKey: string; maxRetries: numbe
             messages: [{ role: "user", content: req.user }],
             output_config: { format: zodOutputFormat(req.schema as Parameters<typeof zodOutputFormat>[0]) },
           },
-          { timeout: req.timeoutMs },
+          // `timeout` is per attempt; the signal covers the whole call, retries included, so nothing
+          // outlives the time the analysis deadline left for it (T6).
+          { timeout: req.timeoutMs, signal: AbortSignal.timeout(req.timeoutMs) },
         );
       } catch {
         // Never keep the SDK error: it can carry upstream bodies and headers (T5).

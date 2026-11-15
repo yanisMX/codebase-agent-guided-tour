@@ -13,7 +13,8 @@ import type { ClaudePort } from "@/core/types";
 
 export type Composition =
   | { ok: true; output: CompositionOutput; attempts: number; pathsChecked: number; pathsValid: number }
-  | { ok: false; attempts: number; pathsChecked: number; pathsValid: number };
+  /** `upstream`: Claude could not be reached or answered with an error; `invalid`: it answered but no tour validated. */
+  | { ok: false; cause: "upstream" | "invalid"; attempts: number; pathsChecked: number; pathsValid: number };
 
 /** Paths the model cited, read leniently, only to report how many were valid. */
 function citedPaths(parsed: unknown): string[] {
@@ -47,6 +48,7 @@ export async function composeTour(args: {
   let attempts = 0;
   let pathsChecked = 0;
   let pathsValid = 0;
+  let lastError: "parse" | "upstream" | "invalid" = "invalid";
   while (attempts < config.models.compositionAttempts) {
     if (attempts > 0) {
       if (args.remainingMs() < config.models.retryGateMinRemainingMs) break;
@@ -64,13 +66,20 @@ export async function composeTour(args: {
     });
     args.meter.addSonnet(result.usage);
     // The SDK has already retried an upstream failure: regenerating would only spend more.
-    if (!result.ok && result.error === "upstream") break;
-    if (!result.ok) continue;
+    if (!result.ok && result.error === "upstream") {
+      lastError = "upstream";
+      break;
+    }
+    if (!result.ok) {
+      lastError = "invalid";
+      continue;
+    }
+    lastError = "invalid";
     const cited = citedPaths(result.parsed);
     pathsChecked = cited.length;
     pathsValid = cited.filter((p) => args.listing.has(p)).length;
     const output = validateComposition(result.parsed, args.listing);
     if (output) return { ok: true, output, attempts, pathsChecked, pathsValid };
   }
-  return { ok: false, attempts, pathsChecked, pathsValid };
+  return { ok: false, cause: lastError === "upstream" ? "upstream" : "invalid", attempts, pathsChecked, pathsValid };
 }

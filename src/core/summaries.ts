@@ -39,11 +39,12 @@ export async function summariseFiles(args: {
   onProgress: (filesDone: number, filesTotal: number) => void;
   /** Milliseconds left before the analysis deadline. */
   remainingMs: () => number;
-}): Promise<Map<string, string>> {
+}): Promise<{ summaries: Map<string, string>; upstreamFailures: number }> {
   const { files, claude, config, meter } = args;
   const summaries = new Map<string, string>(files.map((f) => [f.path, ""]));
   const batches = planBatches(files, config.limits);
   let filesDone = 0;
+  let upstreamFailures = 0;
   args.onProgress(0, files.length);
 
   async function runBatch(batch: SourceFile[]) {
@@ -56,6 +57,7 @@ export async function summariseFiles(args: {
       timeoutMs: Math.max(1, Math.min(config.models.haiku.timeoutMs, args.remainingMs())),
     });
     meter.addHaiku(result.usage);
+    if (!result.ok && result.error === "upstream") upstreamFailures++;
     // A failed or truncated batch leaves its files with empty summaries; no retry.
     if (result.ok) {
       const parsed = SummariesOutputSchema.safeParse(result.parsed);
@@ -75,5 +77,5 @@ export async function summariseFiles(args: {
     while (next < batches.length && args.remainingMs() > 0) await runBatch(batches[next++]);
   };
   await Promise.all(Array.from({ length: Math.min(config.limits.parallelHaikuCalls, batches.length) }, worker));
-  return summaries;
+  return { summaries, upstreamFailures };
 }

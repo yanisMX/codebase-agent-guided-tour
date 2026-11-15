@@ -39,7 +39,7 @@ describe("Claude adapter (system boundary: the Anthropic client)", () => {
     expect(sent).not.toHaveProperty("thinking");
     expect(sent.output_config.format.type).toBe("json_schema");
     expect(JSON.stringify(sent.output_config.format.schema)).toContain('"a"');
-    expect(options[0]).toEqual({ timeout: 5000 });
+    expect(options[0]).toEqual({ timeout: 5000, signal: expect.any(AbortSignal) });
   });
 
   it("reports a response that stopped on max_tokens as a parse failure, with its usage", async () => {
@@ -61,5 +61,19 @@ describe("Claude adapter (system boundary: the Anthropic client)", () => {
     const result = await createClaudeAdapter({ apiKey: "k", maxRetries: 2, client }).complete(request);
     expect(result).toEqual({ ok: false, error: "upstream" });
     expect(JSON.stringify(result)).not.toContain("secret-body");
+  });
+
+  it("bounds the whole call, SDK retries included, by the request timeout (T6: no attempt outlives the deadline)", async () => {
+    // A client that keeps "retrying" until its signal aborts, like the SDK does between attempts.
+    const client = {
+      messages: {
+        create: (_params: unknown, opts: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => opts.signal.addEventListener("abort", () => reject(new Error("aborted")))),
+      },
+    } as unknown as Anthropic;
+    const started = performance.now();
+    const result = await createClaudeAdapter({ apiKey: "k", maxRetries: 2, client }).complete({ ...request, timeoutMs: 50 });
+    expect(result).toEqual({ ok: false, error: "upstream" });
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

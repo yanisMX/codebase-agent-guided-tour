@@ -40,6 +40,8 @@ export type LogLine = {
   estimatedCostUsd?: number;
   haikuInputTokens?: number;
   haikuOutputTokens?: number;
+  /** Haiku batches that failed upstream (category only, never a body): makes "every batch failed" visible (T8). */
+  haikuUpstreamFailures?: number;
   sonnetInputTokens?: number;
   sonnetOutputTokens?: number;
   compositionAttempts?: number;

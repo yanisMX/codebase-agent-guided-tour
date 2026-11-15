@@ -15,7 +15,10 @@ export type CodeLine = CodeToken[];
 // on the code background (design.md: switch to them if a token fails; the e2e contrast test did).
 const THEMES = { light: "github-light-high-contrast", dark: "github-dark-high-contrast" } as const;
 
-const LANGUAGES: Record<string, BundledLanguage> = {
+/** Lines longer than this are left uncoloured: bounds the CPU a hostile file can cost per request (T12). */
+const MAX_LINE_CHARS = 2000;
+
+const LANGUAGES:Record<string, BundledLanguage> = {
   ts: "typescript",
   mts: "typescript",
   cts: "typescript",
@@ -34,7 +37,7 @@ export function languageOf(path: string): BundledLanguage | SpecialLanguage {
 /** Tokens per line of `code`. Falls back to one uncoloured token per line if highlighting throws. */
 export async function highlight(code: string, path: string): Promise<CodeLine[]> {
   try {
-    const { tokens } = await codeToTokens(code, { lang: languageOf(path), themes: THEMES, defaultColor: false });
+    const { tokens } = await codeToTokens(code, { lang: languageOf(path), themes: THEMES, defaultColor: false, tokenizeMaxLineLength: MAX_LINE_CHARS });
     return tokens.map((line) =>
       line.map((token) => ({
         text: token.content,
