@@ -21,7 +21,7 @@ Junior developers who want to contribute to open source get lost in a codebase's
 
 - On at least **2 of 3** unfamiliar public repositories picked by the product owner, they identify the file to change for a good first issue in **under 15 minutes** after reading the tour.
 - **100%** of tour steps name a source file that exists in the analysed archive (checked automatically).
-- Cost per uncached analysis **≤ $0.20**, measured from API usage.
+- Cost per uncached analysis **≤ $0.30**, measured from API usage (raised from $0.20 by the owner on 2026-11-15: the conservative pre-check refused a 189-file repository that really costs $0.11).
 - The PoC is **deployed publicly** within **2 days**.
 
 ## Kill criteria
@@ -35,7 +35,7 @@ Junior developers who want to contribute to open source get lost in a codebase's
 - Accepted repositories: public, TypeScript/JavaScript, analysing only `src/`, `app/` and `lib/`, at most **200 source files** across them. Repositories with none of these folders, or above the limit, are refused with a clear message.
 - The repository is downloaded as a **single archive**.
 - Analysis pipeline: static analysis (tree, imports, `package.json`, entry points) without AI, per-file summaries with **Claude Haiku 5.5**, tour composition with **Claude Sonnet 5.5**.
-- Cost controls: token-count pre-check that refuses analyses above $0.20, capped output tokens, cache per repository and commit, daily rate limit per IP, hard monthly cap of 10 € in the Anthropic console.
+- Cost controls: token-count pre-check that refuses analyses above $0.30, capped output tokens, cache per repository and commit, daily rate limit per IP, hard monthly cap of 10 € in the Anthropic console.
 - A small automatic **evaluation** of tour quality on known repositories.
 - Two screens, polished: a landing page (with the URL field) and the tour page. shadcn/ui, responsive, dark mode, accessible (keyboard, contrast), English.
 - A threat model from architecture onwards and a security review axis.
@@ -53,7 +53,7 @@ Junior developers who want to contribute to open source get lost in a codebase's
 
 - Stack: modern, Next.js and shadcn/ui expected; final choices by the architect.
 - Deadline: deployed in **2 days**.
-- Budget: free service; Anthropic API on the owner's key, ≤ $0.20 per analysis, 10 €/month hard cap; free hosting tier.
+- Budget: free service; Anthropic API on the owner's key, ≤ $0.30 per analysis, 10 €/month hard cap; free hosting tier.
 - Data: no personal data stored; only public repository content and cached tours.
 - Quality bar: seed of the real product. The analysis core and the interface are built properly and tested; everything else is minimal.
 

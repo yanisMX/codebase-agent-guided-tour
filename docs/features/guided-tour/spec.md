@@ -54,7 +54,7 @@ I paste the URL of a public GitHub repository and get a **guided tour**: 5 to 10
 
 ### Owner (operations)
 
-29. As the owner, I want each uncached analysis to cost at most $0.20, so that the free service stays affordable.
+29. As the owner, I want each uncached analysis to cost at most $0.30, so that the free service stays affordable.
 30. As the owner, I want analyses estimated above the budget to be refused before any model call, so that I never pay for an oversized analysis.
 31. As the owner, I want a daily analysis limit per IP address, so that one visitor cannot drain the budget.
 32. As the owner, I want the Anthropic key and any GitHub token to stay server-side, so that they cannot leak.
@@ -75,7 +75,7 @@ I paste the URL of a public GitHub repository and get a **guided tour**: 5 to 10
 10. A second request for the same repository and commit returns the cached tour without any model call. (24)
 11. The analysis shows its progress stages; a failure shows a message and a retry action. (8, 9)
 12. A visitor above the daily per-IP limit is refused with a message stating when they can retry, and no model is called. (10, 31)
-13. Before calling any model, the token count of the planned requests is estimated; if the estimated cost exceeds $0.20 the analysis is refused. Measured cost of each analysis is recorded and stays ≤ $0.20. (29, 30, 33)
+13. Before calling any model, the token count of the planned requests is estimated; if the estimated cost exceeds $0.30 the analysis is refused. Measured cost of each analysis is recorded and stays ≤ $0.30. (29, 30, 33)
 14. No secret appears in client bundles, responses, or logs. (32)
 15. Both screens are responsive (390 px to 1440 px), support light and dark mode following the system preference, meet WCAG 2.2 AA contrast, and are fully keyboard-operable. (25, 26, 27, 28)
 16. An evaluation command runs the pipeline on a fixed set of reference repositories and reports, per repository: file validity rate, a quality score against a reference tour, and cost. (34)
@@ -91,16 +91,16 @@ I paste the URL of a public GitHub repository and get a **guided tour**: 5 to 10
 - **Validation**: every tour step's file path is checked against the archive listing; an invalid tour is regenerated once, then refused.
 - **Repository access**: adapters at the system boundaries: GitHub (metadata + single archive download) and the Claude API. Both are injected into the analysis core so they can be faked in tests.
 - **Untrusted content**: repository content and model output are both untrusted (prompt injection, XSS). Detailed controls belong to the threat model in `architecture.md`.
-- **Cost control**: token-count pre-check against the $0.20 budget, capped output tokens per call, cache keyed by repository and commit, per-IP daily limit, monthly hard cap set in the Anthropic console.
+- **Cost control**: token-count pre-check against the $0.30 budget (raised from $0.20 by the owner on 2026-11-15: the conservative pre-check refused a 189-file repository that really costs $0.11), capped output tokens per call, cache keyed by repository and commit, per-IP daily limit, monthly hard cap set in the Anthropic console.
 - **Interface**: two screens, landing and tour; shadcn/ui; English; light and dark mode. Landing designed with the `design-taste-frontend` skill, tour page with `ui-design`.
 - **No accounts, no personal data**: only public repository content and generated tours are stored, in the cache.
 - **Stack, hosting, cache store, limits on duration**: chosen by the architect; the hosting time limit must accommodate an analysis (spike).
 
 - **Limits approved in phase 1** (defaults from the `security-threat-model` skill; the architect confirms exact values in the threat model's Limits table):
   - 10 analyses per IP per day, keyed on a salted hash of the platform-provided client IP, on a shared store.
-  - A global daily cap of analyses derived from the monthly budget (10 €/month at ≤ $0.20 per analysis gives roughly 50 to 100 analyses per month).
+  - A global daily cap of analyses derived from the monthly budget (10 €/month at ≤ $0.30 per analysis gives roughly 35 to 100 analyses per month).
   - Cache hits do not count against either limit.
-  - An analysis estimated above $0.20 is refused, never trimmed.
+  - An analysis estimated above $0.30 is refused, never trimmed.
   - No bot challenge in the PoC; listed as an accepted risk.
 
 ## Testing Decisions
