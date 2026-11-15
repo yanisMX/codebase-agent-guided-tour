@@ -125,6 +125,7 @@ test.describe("submit to tour (seam 2)", () => {
     const consoleMessages: string[] = [];
     page.on("console", (m) => consoleMessages.push(m.text()));
     await submit(page, "fixtures/valid");
+    await expect(page).toHaveURL(`/tour/fixtures/valid/${SHA}`); // let the client navigation finish before reloading
     const response = await page.goto(`/tour/fixtures/valid/${SHA}`);
     expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
     expect(response?.headers()["x-content-type-options"]).toBe("nosniff");

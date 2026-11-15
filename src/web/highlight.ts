@@ -11,7 +11,9 @@ import { codeToTokens, type BundledLanguage, type SpecialLanguage } from "shiki"
 export type CodeToken = { text: string; light: string; dark: string };
 export type CodeLine = CodeToken[];
 
-const THEMES = { light: "github-light", dark: "github-dark" } as const;
+// The high-contrast variants: the default github themes put comments and some keywords below 4.5:1
+// on the code background (design.md: switch to them if a token fails; the e2e contrast test did).
+const THEMES = { light: "github-light-high-contrast", dark: "github-dark-high-contrast" } as const;
 
 const LANGUAGES: Record<string, BundledLanguage> = {
   ts: "typescript",

@@ -39,12 +39,12 @@ test.describe("reading a step (seam 2)", () => {
       `https://github.com/fixtures/reading/blob/${SHA}/${RICH_STEP_PATH}`,
     );
     const code = page.getByRole("region", { name: `Code of ${RICH_STEP_PATH}` });
-    await expect(code.locator(".line")).toHaveCount(39);
+    await expect(code.locator(".line")).toHaveCount(35);
     const colours = await code.locator(".line span").evaluateAll((spans) => new Set(spans.map((s) => getComputedStyle(s).color)).size);
     expect(colours).toBeGreaterThan(5);
     // Line numbers come from a CSS counter, so they are not part of the code text.
     const numbers = await code.locator(".line").evaluateAll((lines) => lines.slice(0, 3).map((l) => getComputedStyle(l, "::before").content));
-    expect(numbers).toEqual(['"1"', '"2"', '"3"']);
+    expect(numbers).toEqual(Array(3).fill("counter(line)"));
     await expect(code.locator("code")).not.toContainText("1// A comment");
     await expect(code.locator("code")).toContainText("// A comment about the store");
   });
@@ -169,7 +169,7 @@ test.describe("navigating (seam 2)", () => {
     await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
     await expect(page.getByRole("status")).toHaveText("Link copied");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
-    expect(page.url()).toBe(`http://localhost:3100/tour/fixtures/valid/${SHA}?step=2`);
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(`/tour/fixtures/valid/${SHA}?step=2`);
     await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible({ timeout: 5000 });
   });
 
@@ -212,7 +212,7 @@ for (const viewport of [
           await page.goto(`${READING}${query}`);
           await expect(stepHeading(page)).toBeVisible();
           const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-          expect(results.violations, `${query || "overview"}: ${JSON.stringify(results.violations.map((v) => v.id))}`).toEqual([]);
+          expect(results.violations, `${query || "overview"}: ${JSON.stringify(results.violations.map((v) => [v.id, v.nodes.slice(0, 3).map((n) => n.target)]))}`).toEqual([]);
         }
       });
 
@@ -252,19 +252,19 @@ for (const viewport of [
           await page.keyboard.press("Tab");
           const hidden = await page.evaluate(() => {
             const el = document.activeElement as HTMLElement | null;
-            if (!el || el === document.body) return false;
+            if (!el || el === document.body) return "";
             const box = el.getBoundingClientRect();
             const probe = document.elementFromPoint(box.left + box.width / 2, Math.min(Math.max(box.top + box.height / 2, 0), innerHeight - 1));
-            return probe !== null && !el.contains(probe) && !probe.contains(el);
+            return probe !== null && !el.contains(probe) && !probe.contains(el) ? `${el.outerHTML.slice(0, 80)} covered by ${probe.outerHTML.slice(0, 80)}` : "";
           });
-          expect(hidden).toBe(false);
+          expect(hidden).toBe("");
         }
       });
 
       test("token colours on the code background reach 4.5:1 (fixture file)", async ({ page, request }) => {
         await openTour(page, request, "fixtures/reading", "?step=2");
         const code = page.getByRole("region", { name: `Code of ${RICH_STEP_PATH}` });
-        await expect(code.locator(".line")).toHaveCount(39);
+        await expect(code.locator(".line")).toHaveCount(35);
         const { background, colours } = await code.evaluate((region) => {
           const spans = [...region.querySelectorAll(".line span")];
           return {

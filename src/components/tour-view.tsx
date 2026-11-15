@@ -105,14 +105,6 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
     go(index);
   };
 
-  const stepLabel = (index: number) => (
-    <>
-      <span className="sr-only">Step </span>
-      {index}
-      <span className="sr-only">:</span>
-    </>
-  );
-
   return (
     <div className="flex min-h-dvh flex-col [--header-h:3.5rem] [--stepper-h:3rem]">
       <header className="sticky top-0 z-20 h-[var(--header-h)] border-b border-border bg-background">
@@ -134,7 +126,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
             href={`https://github.com/${owner}/${name}/commit/${sha}`}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Analysed at commit ${sha}. Opens the commit on GitHub.`}
+            aria-label={`${sha.slice(0, 7)}, analysed at commit ${sha}. Opens the commit on GitHub.`}
             className={cn("shrink-0 rounded-lg font-mono text-sm text-muted-foreground underline", focusRing)}
           >
             {sha.slice(0, 7)}
@@ -228,6 +220,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                 <li key={s.path}>
                   <button
                     type="button"
+                    aria-label={`Step ${index}: ${s.path}, ${s.label}${seen ? ", visited" : ""}`}
                     aria-current={current === index ? "step" : undefined}
                     onClick={() => select(index)}
                     className={cn(
@@ -236,17 +229,12 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                       current === index && "bg-primary text-primary-foreground",
                     )}
                   >
-                    <span>{stepLabel(index)}</span>
+                    <span aria-hidden>{index}:</span>
                     <span className="break-all font-mono text-sm">{s.path}</span>
                     <span className="text-sm">
                       <InlineText text={s.label} />
                     </span>
-                    {seen && (
-                      <>
-                        <Check aria-hidden className="size-4" />
-                        <span className="sr-only">visited</span>
-                      </>
-                    )}
+                    {seen && <Check aria-hidden className="size-4" />}
                   </button>
                 </li>
               );
@@ -255,7 +243,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
         </div>
       </dialog>
 
-      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
+      <main id="main" className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6">
         {!step ? (
           <section aria-labelledby="tour-heading" className={cn("space-y-4", fade && "step-fade")}>
             <h1 id="tour-heading" ref={heading} tabIndex={-1} className="font-mono text-xl font-semibold outline-none">
@@ -294,7 +282,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
             </ol>
           </section>
         ) : (
-          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[clamp(360px,40%,520px)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 lg:gap-y-6">
+          <div className="flex flex-1 flex-col gap-6 lg:grid lg:grid-cols-[clamp(360px,40%,520px)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 lg:gap-y-6">
             <section aria-labelledby="tour-heading" key={current} className={cn("min-w-0 space-y-4 lg:col-start-1 lg:row-start-1", fade && "step-fade")}>
               <p className="text-sm text-muted-foreground">
                 Step {current} of {total}
@@ -329,7 +317,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
               <CodePane path={step.path} lines={step.code.lines} totalLines={step.code.totalLines} truncated={step.code.truncated} githubUrl={step.githubUrl} />
             </div>
 
-            <div className="sticky bottom-0 z-10 -mx-4 flex h-16 items-center gap-3 border-t border-border bg-background px-4 lg:static lg:col-start-1 lg:row-start-2 lg:mx-0 lg:h-auto lg:flex-wrap lg:border-0 lg:px-0 lg:self-start">
+            <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex h-16 items-center gap-3 border-t border-border bg-background px-4 lg:static lg:mt-0 lg:col-start-1 lg:row-start-2 lg:mx-0 lg:h-auto lg:flex-wrap lg:border-0 lg:px-0 lg:self-start">
               <Button variant="outline" className="flex-1 lg:flex-none" onClick={() => go(current - 1)}>
                 {current === 1 ? "Overview" : "Previous"}
               </Button>

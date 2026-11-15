@@ -110,6 +110,11 @@ export function e2eModel(): { haiku: Responder; sonnet: Responder } {
       if (req.user.includes("<repository>fixtures/bad-model</repository>")) {
         return ok(tourOf(Array.from({ length: 5 }, (_, i) => ({ path: `src/missing-${i}.ts` }))));
       }
+      if (req.user.includes("<repository>fixtures/reading</repository>")) {
+        // The long file first, then the token-rich file (ticket 09's reading tests).
+        const rest = delimitedPaths(req.user, "summary").filter((p) => p !== "lib/a-long.ts" && p !== "lib/b-rich.tsx");
+        return ok(tourOf(["lib/a-long.ts", "lib/b-rich.tsx", ...rest.slice(0, 4)].map((path) => ({ path, role: HOSTILE_TEXT, why: HOSTILE_TEXT }))));
+      }
       return good.sonnet(req, index);
     },
   };
