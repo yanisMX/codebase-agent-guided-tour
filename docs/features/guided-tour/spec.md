@@ -49,7 +49,8 @@ I paste the URL of a public GitHub repository and get a **guided tour**: 5 to 10
 
 25. As a Contributor, I want a landing page that explains in a few seconds what the product does and for whom, so that I know it is for me.
 26. As a Contributor, I want both screens to work well on desktop and on mobile, so that I can read a tour anywhere.
-27. As a Contributor, I want a dark mode that follows my system preference, so that reading code is comfortable.
+27. As a Contributor, I want a polished dark interface, so that reading code is comfortable. (Owner decision 2026-11-15: dark only, expressive showcase style; replaces "follows my system preference".)
+28a. As a Contributor, I want a navigation bar on every screen to go back home and start a new analysis, so that I never have to use the browser's Back button. (Owner decision 2026-11-15.)
 28. As a Contributor using a keyboard or a screen reader, I want every action reachable and announced, so that the product is usable for me.
 
 ### Owner (operations)
@@ -77,7 +78,7 @@ I paste the URL of a public GitHub repository and get a **guided tour**: 5 to 10
 12. A visitor above the daily per-IP limit is refused with a message stating when they can retry, and no model is called. (10, 31)
 13. Before calling any model, the token count of the planned requests is estimated; if the estimated cost exceeds $0.30 the analysis is refused. Measured cost of each analysis is recorded and stays ≤ $0.30. (29, 30, 33)
 14. No secret appears in client bundles, responses, or logs. (32)
-15. Both screens are responsive (390 px to 1440 px), support light and dark mode following the system preference, meet WCAG 2.2 AA contrast, and are fully keyboard-operable. (25, 26, 27, 28)
+15. Both screens are responsive (390 px to 1440 px), use a single dark theme whatever the system preference, meet WCAG 2.2 AA contrast, and are fully keyboard-operable. (25, 26, 27, 28)
 16. An evaluation command runs the pipeline on a fixed set of reference repositories and reports, per repository: file validity rate, a quality score against a reference tour, and cost. (34)
 17. The application is deployed at a public URL. (PoC brief)
 

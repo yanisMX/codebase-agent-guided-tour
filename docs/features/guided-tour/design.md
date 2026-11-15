@@ -1,6 +1,6 @@
 # Design: Guided tour
 
-Status: approved
+Status: draft
 
 Inputs: `poc-brief.md`, `spec.md` (approved), `GLOSSARY.md`. `architecture.md` did not exist when this was written; the places where the design depends on it are flagged in Open questions. The repo has no UI code yet (greenfield), so the "existing system" is shadcn/ui defaults on Tailwind, adopted as is.
 
