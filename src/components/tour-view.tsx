@@ -24,7 +24,6 @@ export type TourViewData = {
   }[];
 };
 
-
 /** Targets of the keyboard shortcut that must keep the arrow keys: the code region, fields, dialogs. */
 const KEEPS_ARROWS = '[role="region"], input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [role="dialog"]';
 

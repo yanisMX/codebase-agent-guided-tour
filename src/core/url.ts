@@ -1,12 +1,8 @@
 import { config } from "@/config";
 
-const OWNER = /^[A-Za-z0-9-]{1,39}$/;
-const REPO = /^[A-Za-z0-9._-]{1,100}$/;
+import { isValidRepositoryName } from "@/core/repository-name";
 
-/** The one definition of a valid GitHub owner and repository name; the web layer reuses it (T2, T4). */
-export function isValidRepositoryName(owner: string, repo: string): boolean {
-  return OWNER.test(owner) && REPO.test(repo) && repo !== "." && repo !== "..";
-}
+export { isValidRepositoryName };
 
 export type ParsedRepository = { ok: true; owner: string; repo: string } | { ok: false };
 

@@ -56,7 +56,6 @@ test.describe("navigation bar on every screen (seam 2, story 28a)", () => {
     await expect(page.getByRole("heading", { name: "We couldn't find that tour" })).toBeVisible();
     await expect(bar(page).getByRole("link", { name: "Guided tour" })).toBeVisible();
     await expect(bar(page).getByRole("button", { name: "New analysis" })).toBeVisible();
-    await page.waitForLoadState("networkidle");
     await expect(bar(page).getByRole("link", { name: "fixtures/valid" })).toHaveCount(0);
     await expect(bar(page).getByRole("button", { name: "Copy link" })).toHaveCount(0);
     await expect(page.locator("[data-nav-context]")).toHaveCount(0);

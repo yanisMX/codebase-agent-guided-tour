@@ -115,7 +115,12 @@ export function UrlForm({ initialUrl = "", onUrlChange }: { initialUrl?: string;
     if (terminal?.type === "tour") {
       // A tour that was already built: show the brief panel while the tour page loads.
       const target = parseTourPath(terminal.href);
-      if (terminal.cached && target) {
+      if (!target) {
+        // Defence in depth: only ever navigate to a well-formed same-origin tour path.
+        setStatus({ kind: "failed" });
+        return;
+      }
+      if (terminal.cached) {
         setStatus({ kind: "opening", repo: `${target.owner}/${target.repo}`, sha: target.sha });
         announce("Opening your tour");
       }

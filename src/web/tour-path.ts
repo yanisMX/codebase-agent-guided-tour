@@ -1,4 +1,4 @@
-import { isValidRepositoryName } from "@/core/url";
+import { isValidRepositoryName } from "@/core/repository-name";
 
 /**
  * The tour a pathname points at, with the same segment shapes the route and the core accept
