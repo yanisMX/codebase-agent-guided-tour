@@ -43,6 +43,17 @@ function copyFor(refusal: RefusalView): { heading: string; body: React.ReactNode
         ),
         edit: true,
       };
+    case "too_few_files":
+      return {
+        heading: "This repository is too small for a tour",
+        body: (
+          <>
+            It has {typeof refusal.count === "number" ? refusal.count : "fewer than 3"} source files in {code("src/")}, {code("app/")} and {code("lib/")}.
+            A tour needs at least 3 to be useful. Try a larger repository.
+          </>
+        ),
+        edit: true,
+      };
     case "too_large":
       return {
         heading: "This repository is too large for now",

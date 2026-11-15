@@ -1,9 +1,10 @@
 import { parseRepositoryUrl } from "@/core/url";
 import { readArchive } from "@/core/archive";
 import { composeTour } from "@/core/composition";
-import { createUsageMeter } from "@/core/cost";
+import { createUsageMeter, estimateRequestCost } from "@/core/cost";
+import { COMPOSE_SYSTEM, SUMMARISE_SYSTEM, composeUser, summariseUser } from "@/core/prompts";
 import { analyseStructure } from "@/core/static-analysis";
-import { summariseFiles } from "@/core/summaries";
+import { planBatches, summariseFiles } from "@/core/summaries";
 import { excerpt, githubFileUrl, GuidedTourSchema, tourKey, type GuidedTour } from "@/core/tour";
 import type { Analyser, AnalyserDeps, AnalysisOutcome, LogLine } from "@/core/types";
 
@@ -50,6 +51,7 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
         if ("error" in read) return finish({ kind: "failed", requestId }, { reason: "unreadable_archive" });
         return refuse(read.refusal);
       }
+      if (read.listing.length < deps.config.limits.sourceFilesMin) return refuse({ reason: "too_few_files", count: read.listing.length }, { sourceFiles: read.listing.length, sourceBytes: read.sourceBytes });
       onProgress?.({ stage: "reading_structure" });
 
       const sources = read.listing.map((path) => ({ path, content: read.files.get(path) ?? "" }));
@@ -57,6 +59,30 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       const meter = createUsageMeter(deps.config.models);
       const repoName = `${metadata.owner}/${metadata.name}`;
       const counts = { sourceFiles: read.listing.length, sourceBytes: read.sourceBytes };
+      const remainingMs = () => started + deps.config.limits.analysisDeadlineMs - deps.now().getTime();
+
+      // Cost pre-check (T6): plan every request from the real prompts, assuming the longest summaries.
+      const worstSummaries = new Map(read.listing.map((path) => [path, "x".repeat(deps.config.limits.summaryChars)]));
+      const estimatedCostUsd =
+        planBatches(sources, deps.config.limits).reduce(
+          (sum, batch) => sum + estimateRequestCost(deps.config, "haiku", SUMMARISE_SYSTEM.length + summariseUser(repoName, batch).length),
+          0,
+        ) + estimateRequestCost(deps.config, "sonnet", COMPOSE_SYSTEM.length + composeUser({ repo: repoName, ...structure }, worstSummaries).length);
+      if (estimatedCostUsd > deps.config.limits.costPerAnalysisUsd) return refuse({ reason: "too_expensive" }, { ...counts, estimatedCostUsd });
+      const measuredNow = () => {
+        const totals = meter.totals();
+        return {
+          ...counts,
+          estimatedCostUsd,
+          inputTokens: totals.haiku.inputTokens + totals.sonnet.inputTokens,
+          outputTokens: totals.haiku.outputTokens + totals.sonnet.outputTokens,
+          haikuInputTokens: totals.haiku.inputTokens,
+          haikuOutputTokens: totals.haiku.outputTokens,
+          sonnetInputTokens: totals.sonnet.inputTokens,
+          sonnetOutputTokens: totals.sonnet.outputTokens,
+          costUsd: totals.costUsd,
+        };
+      };
 
       const summaries = await summariseFiles({
         repo: repoName,
@@ -64,8 +90,10 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
         claude: deps.claude,
         config: deps.config,
         meter,
+        remainingMs,
         onProgress: (filesDone, filesTotal) => onProgress?.({ stage: "summarising", filesDone, filesTotal }),
       });
+      if (remainingMs() <= 0) return finish({ kind: "failed", requestId }, { reason: "deadline", ...measuredNow() });
 
       onProgress?.({ stage: "composing" });
       const listing = new Set(read.listing);
@@ -76,18 +104,10 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
         claude: deps.claude,
         config: deps.config,
         meter,
-        remainingMs: () => started + deps.config.limits.analysisDeadlineMs - deps.now().getTime(),
+        remainingMs,
       });
       const totals = meter.totals();
-      const measured = {
-        ...counts,
-        inputTokens: totals.haiku.inputTokens + totals.sonnet.inputTokens,
-        outputTokens: totals.haiku.outputTokens + totals.sonnet.outputTokens,
-        costUsd: totals.costUsd,
-        compositionAttempts: composition.attempts,
-        pathsChecked: composition.pathsChecked,
-        pathsValid: composition.pathsValid,
-      };
+      const measured = { ...measuredNow(), compositionAttempts: composition.attempts, pathsChecked: composition.pathsChecked, pathsValid: composition.pathsValid };
       if (!composition.ok) return finish({ kind: "failed", requestId }, { reason: "invalid_tour", ...measured });
 
       const sha = commit.sha;

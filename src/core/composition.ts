@@ -1,7 +1,8 @@
 import type { AnalysisConfig } from "@/config";
 import type { UsageMeter } from "@/core/cost";
 import { COMPOSE_SYSTEM, composeUser, type StructureForPrompt } from "@/core/prompts";
-import { CompositionOutputSchema, type CompositionOutput } from "@/core/tour";
+import { compositionOutputSchema, minStepsFor, type CompositionOutput } from "@/core/tour";
+import { estimateRequestCost } from "@/core/cost";
 import type { ClaudePort } from "@/core/types";
 
 /**
@@ -23,7 +24,7 @@ function citedPaths(parsed: unknown): string[] {
 
 /** The tour validator: schema caps, then exact set membership of every path in the archive listing. */
 export function validateComposition(parsed: unknown, listing: ReadonlySet<string>): CompositionOutput | null {
-  const result = CompositionOutputSchema.safeParse(parsed);
+  const result = compositionOutputSchema(minStepsFor(listing.size)).safeParse(parsed);
   if (!result.success) return null;
   return result.data.steps.every((s) => listing.has(s.path)) ? result.data : null;
 }
@@ -40,19 +41,26 @@ export async function composeTour(args: {
 }): Promise<Composition> {
   const { config } = args;
   const user = composeUser(args.structure, args.summaries);
+  const schema = compositionOutputSchema(minStepsFor(args.listing.size));
+  // What one more composition would cost, planned the way the pre-check plans it (T6).
+  const nextCompositionUsd = estimateRequestCost(config, "sonnet", COMPOSE_SYSTEM.length + user.length);
   let attempts = 0;
   let pathsChecked = 0;
   let pathsValid = 0;
   while (attempts < config.models.compositionAttempts) {
-    if (attempts > 0 && args.remainingMs() < config.models.retryGateMinRemainingMs) break;
+    if (attempts > 0) {
+      if (args.remainingMs() < config.models.retryGateMinRemainingMs) break;
+      if (args.meter.totals().costUsd + nextCompositionUsd > config.limits.costPerAnalysisUsd) break;
+    }
     attempts++;
     const result = await args.claude.complete({
       model: config.models.sonnet.id,
       system: COMPOSE_SYSTEM,
       user,
-      schema: CompositionOutputSchema,
+      schema,
       maxTokens: config.models.sonnet.maxTokens,
-      timeoutMs: config.models.sonnet.timeoutMs,
+      // Never longer than the deadline leaves.
+      timeoutMs: Math.max(1, Math.min(config.models.sonnet.timeoutMs, args.remainingMs())),
     });
     args.meter.addSonnet(result.usage);
     // The SDK has already retried an upstream failure: regenerating would only spend more.
