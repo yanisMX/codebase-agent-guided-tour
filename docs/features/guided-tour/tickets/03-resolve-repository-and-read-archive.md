@@ -1,6 +1,6 @@
 # 03: Resolve the repository and read its archive, with clear refusals
 
-Status: in-progress
+Status: done
 Blocked by: 02
 Spec stories: 4, 5, 6, 7
 
@@ -45,3 +45,5 @@ Follow-ups:
 - Not verified against the real GitHub (no token, network not used in tests): the adapter is covered by an injected `fetch`. A smoke run of `getRepository`/`openArchive` on a small public repository is worth doing in ticket 11's eval runner.
 - The "downloading" and "reading the structure" stage text on the landing is not asserted in a browser test (fixtures answer in milliseconds); the stages are asserted on the NDJSON stream. The full four-stage `AnalysisProgress` panel belongs to ticket 04 or later.
 - Memory is bounded by streaming and the 1.5 MB source cap, but there is no automated heap measurement for the gzip bomb; the test asserts it aborts as `too_large`.
+
+- Orchestrator, 2026-11-15: smoke run of the production GitHub adapter (unauthenticated) against real GitHub: pmndrs/zustand and honojs/hono read OK in about 2.5 s; a missing repository gives `not_found`; psf/requests gives `not_typescript`. Open questions settled with the recommended answers: T9 fixture chunk accepted for the PoC, re-checked in ticket 12; `not_typescript` copy kept for "only tests or .d.ts"; listing = kept source files only.
