@@ -33,7 +33,7 @@ export function SiteNav() {
           <span aria-hidden className="accent-fill grid size-8 place-items-center rounded-[0.625rem]">
             <Compass className="size-[1.125rem]" />
           </span>
-          <span aria-hidden className="max-sm:hidden">
+          <span aria-hidden className={cn(tour && "max-sm:hidden")}>
             Guided tour
           </span>
         </Link>
