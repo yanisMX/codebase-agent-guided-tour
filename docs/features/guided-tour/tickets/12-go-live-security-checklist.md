@@ -12,6 +12,7 @@ The production deployment is configured and checked so the PoC can be shared pub
 - [ ] The Anthropic key belongs to a dedicated workspace with a monthly spend limit of 10 € set in the console (checklist item, T5, T6).
 - [ ] The GitHub token is fine-grained with read-only access to public repositories only (checklist item, T2).
 - [ ] `GUIDED_TOUR_FAKES` is absent from the production environment (T9).
+- [ ] Decide whether the fixture server chunk traced into the function (dynamic import, never loaded without the flag) needs a build-time alias or stub (T9, ticket 03 follow-up).
 - [ ] `git grep` and `git log -S` for `sk-ant-`, `ghp_`, `github_pat_` find nothing; `.next/static` of the production build contains no `sk-ant-` (AC 14, T5).
 - [ ] `npm audit --omit=dev --audit-level=high` is clean on the deployed lockfile (T7).
 - [ ] Response headers on the production URL match the threat model (T8).
