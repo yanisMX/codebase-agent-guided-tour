@@ -61,6 +61,57 @@ function copyFor(refusal: RefusalView): { heading: string; body: React.ReactNode
   }
 }
 
+function AlertShell({ heading, headingRef, children }: { heading: string; headingRef: React.Ref<HTMLHeadingElement>; children: React.ReactNode }) {
+  return (
+    <div role="alert" className="flex gap-2 rounded-lg border border-destructive p-4 text-destructive">
+      <AlertCircle aria-hidden="true" className="mt-1 size-5 shrink-0" />
+      <div>
+        <h2 ref={headingRef} tabIndex={-1} className="font-semibold outline-none">
+          {heading}
+        </h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Failure ("Something went wrong...") and offline: fixed copy, never upstream text (T8). */
+export function FailureAlert({
+  kind,
+  requestId,
+  headingRef,
+  onRetry,
+  onEdit,
+}: {
+  kind: "failed" | "offline";
+  requestId?: string;
+  headingRef: React.Ref<HTMLHeadingElement>;
+  onRetry: () => void;
+  onEdit: () => void;
+}) {
+  const failed = kind === "failed";
+  return (
+    <AlertShell heading={failed ? "Something went wrong while building the tour" : "You seem to be offline"} headingRef={headingRef}>
+      <p>
+        {failed
+          ? "That's on us, not your repository. Nothing was saved. Try again; if it keeps happening, try later."
+          : "Check your connection, then try again."}
+        {failed && requestId && <span className="mt-1 block font-mono text-sm">Request id: {requestId}</span>}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button type="button" onClick={onRetry}>
+          Retry
+        </Button>
+        {failed && (
+          <Button type="button" variant="outline" onClick={onEdit}>
+            Edit URL
+          </Button>
+        )}
+      </div>
+    </AlertShell>
+  );
+}
+
 export function RefusalAlert({
   refusal,
   headingRef,
@@ -72,10 +123,10 @@ export function RefusalAlert({
 }) {
   const { heading, body, edit } = copyFor(refusal);
   return (
-    <div className="flex gap-2 rounded-lg border border-destructive p-4 text-destructive">
+    <div role="alert" className="flex gap-2 rounded-lg border border-destructive p-4 text-destructive">
       <AlertCircle aria-hidden="true" className="mt-1 size-5 shrink-0" />
       <div>
-        <h2 ref={headingRef} tabIndex={-1} role="alert" className="font-semibold outline-none">
+        <h2 ref={headingRef} tabIndex={-1} className="font-semibold outline-none">
           {heading}
         </h2>
         <p>{body}</p>

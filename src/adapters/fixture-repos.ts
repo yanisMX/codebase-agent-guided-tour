@@ -16,6 +16,10 @@ export function e2eFixtureRepos(): Record<string, FixtureRepo> {
     "fixtures/python": { archive: () => buildTarball([entry("src/main.py", "print(1)")]) },
     "fixtures/too-many": { archive: () => buildTarball(manySourceFiles(201)) },
     "fixtures/too-big": { sizeKb: 300_000, archive: () => buildTarball(validEntries()) },
+    // Scripted timing (see e2eModel): progress with a growing count, a stall, and a failure that heals.
+    "fixtures/slow": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(60)]) },
+    "fixtures/stalled": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(30)]) },
+    "fixtures/flaky": { failAt: "getRepository", failTimes: 1, archive: () => buildTarball(tourEntries()) },
     "fixtures/github-down": { failAt: "getRepository" },
   };
 }
