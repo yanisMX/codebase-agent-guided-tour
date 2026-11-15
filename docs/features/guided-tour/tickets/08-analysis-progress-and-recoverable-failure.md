@@ -1,6 +1,6 @@
 # 08: Analysis progress stages and recoverable failure on the landing
 
-Status: in-progress
+Status: done
 Blocked by: 04
 Spec stories: 8, 9
 
