@@ -185,16 +185,32 @@ describe("analyse: usage recording (seam 1, T5, T8)", () => {
     });
     expect(logs[0].costUsd).toBeCloseTo(0.02025, 9);
     expect(Object.keys(logs[0]).sort()).toEqual(
-      ["compositionAttempts", "costUsd", "durationMs", "estimatedCostUsd", "haikuInputTokens", "haikuOutputTokens", "inputTokens", "outcome", "outputTokens", "pathsChecked", "pathsValid", "requestId", "sonnetInputTokens", "sonnetOutputTokens", "sourceBytes", "sourceFiles"],
+      ["compositionAttempts", "costUsd", "durationMs", "estimatedCostUsd", "haikuInputTokens", "haikuOutputTokens", "haikuUpstreamFailures", "inputTokens", "outcome", "outputTokens", "pathsChecked", "pathsValid", "requestId", "sonnetInputTokens", "sonnetOutputTokens", "sourceBytes", "sourceFiles"],
     );
   });
 
-  it("logs measured usage for a failed analysis", async () => {
+  it("logs measured usage for a failed analysis, an upstream Sonnet error as upstream_error", async () => {
     const { analyse, logs } = setup({ sonnet: () => ({ ok: false, error: "upstream" }) });
     expect(await analyse()).toEqual({ kind: "failed", requestId: "req-1" });
     expect(logs).toHaveLength(1);
-    expect(logs[0]).toMatchObject({ outcome: "failed", reason: "invalid_tour", compositionAttempts: 1, sonnetInputTokens: 0 });
+    expect(logs[0]).toMatchObject({ outcome: "failed", reason: "upstream_error", compositionAttempts: 1, sonnetInputTokens: 0, haikuUpstreamFailures: 0 });
     expect(logs[0].haikuInputTokens).toBeGreaterThan(0);
+  });
+
+  it("logs upstream_error and the count of failed Haiku calls when every Claude call fails upstream", async () => {
+    const down: Responder = () => ({ ok: false, error: "upstream" });
+    const { analyse, logs, claude } = setup({ haiku: down, sonnet: down });
+    expect(await analyse()).toEqual({ kind: "failed", requestId: "req-1" });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ outcome: "failed", reason: "upstream_error", haikuUpstreamFailures: claude.callsTo(HAIKU).length });
+    expect(logs[0].haikuUpstreamFailures).toBeGreaterThan(0);
+    expect(JSON.stringify(logs[0])).not.toMatch(/body|secret/i);
+  });
+
+  it("keeps invalid_tour for a Sonnet answer that never validates", async () => {
+    const { analyse, logs } = setup({ sonnet: () => ok(missingTour()) });
+    expect(await analyse()).toEqual({ kind: "failed", requestId: "req-1" });
+    expect(logs[0]).toMatchObject({ reason: "invalid_tour", haikuUpstreamFailures: 0 });
   });
 });
 

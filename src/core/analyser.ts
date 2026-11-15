@@ -135,10 +135,11 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
             sonnetInputTokens: totals.sonnet.inputTokens,
             sonnetOutputTokens: totals.sonnet.outputTokens,
             costUsd: totals.costUsd,
+            haikuUpstreamFailures: upstreamFailures,
           };
         };
 
-        const summaries = await summariseFiles({
+        const { summaries, upstreamFailures } = await summariseFiles({
           repo: repoName,
           files: sources,
           claude: deps.claude,
@@ -162,7 +163,7 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
         });
         const totals = meter.totals();
         const measured = { ...measuredNow(), compositionAttempts: composition.attempts, pathsChecked: composition.pathsChecked, pathsValid: composition.pathsValid };
-        if (!composition.ok) return finish({ kind: "failed", requestId }, { reason: "invalid_tour", ...measured });
+        if (!composition.ok) return finish({ kind: "failed", requestId }, { reason: composition.cause === "upstream" ? "upstream_error" : "invalid_tour", ...measured });
 
         const tour: GuidedTour = {
           version: 1,
