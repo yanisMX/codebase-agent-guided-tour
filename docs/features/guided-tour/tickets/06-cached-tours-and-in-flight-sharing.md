@@ -1,6 +1,6 @@
 # 06: Cached tours load instantly, concurrent requests share one analysis
 
-Status: in-progress
+Status: done
 Blocked by: 04
 Spec stories: 24, 20
 
