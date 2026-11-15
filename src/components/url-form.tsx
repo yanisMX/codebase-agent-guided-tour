@@ -20,6 +20,8 @@ type Status =
   | { kind: "offline" };
 
 const SLOW_AFTER_MS = 60_000;
+/** Evaluation repository, cached before go-live (ticket 12). The link fills the field; it never submits. */
+const EXAMPLE_URL = "https://github.com/pmndrs/zustand";
 
 /** Display only: the server has already validated the URL when the first stage arrives. */
 function repoName(url: string): string {
@@ -208,9 +210,22 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
           <code>lib/</code>.
         </p>
       </div>
-      <Button type="submit" disabled={checking}>
-        {checking ? "Checking..." : "Show me the tour"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Button type="submit" disabled={checking}>
+          {checking ? "Checking..." : "Show me the tour"}
+        </Button>
+        <button
+          type="button"
+          disabled={checking}
+          onClick={() => {
+            setUrl(EXAMPLE_URL);
+            inputRef.current?.focus();
+          }}
+          className="inline-flex min-h-11 items-center rounded-lg px-1 text-primary underline decoration-1 underline-offset-4 outline-none transition-[text-underline-offset] hover:underline-offset-8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
+        >
+          Try an example: pmndrs/zustand
+        </button>
+      </div>
     </form>
   );
 }

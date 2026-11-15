@@ -123,3 +123,25 @@ html {
     opacity: 1;
   }
 }
+
+/* Landing hero entrance (ticket 10): plays once on load, staggered by --i. Off under reduced motion. */
+@keyframes enter {
+  /* Movement only, no fade: text keeps its full contrast during the entrance (axe samples mid-animation). */
+  from {
+    transform: translateY(0.75rem);
+  }
+  to {
+    transform: none;
+  }
+}
+
+[data-enter] {
+  animation: enter 500ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-enter] {
+    animation: none;
+  }
+}
