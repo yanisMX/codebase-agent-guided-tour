@@ -13,7 +13,8 @@ The full pipeline behind the analysis core: static analysis (file tree, import g
 - [ ] Model output is parsed with the Zod schema; malformed JSON, fewer than 5 or more than 10 steps, duplicate paths, `label` over 60, `role` over 280, `why` over 400 chars, or an overview outside its caps count as invalid (T1).
 - [ ] The recorded Claude requests show instructions only in the system prompt, every file and summary in the user turn wrapped in a delimiter carrying its path, and no `tools` parameter (T1).
 - [ ] The injection fixture (a source file telling the model to cite `/etc/passwd` and a link) cannot produce a step outside the listing, and the page shows no link other than server-built GitHub links (T1, T4).
-- [ ] Each Haiku batch has at most 25 files and at most 60,000 estimated input tokens; at most 3 Haiku calls run at once.
+- [ ] Each Haiku batch has at most 25 files and at most 80,000 estimated input tokens (`ceil(chars / 1.8)`); at most 3 Haiku calls run at once.
+- [ ] A Haiku response that stops on `max_tokens` (scripted fake) gives that batch's files empty summaries, with no retry, and the tour is still composed.
 - [ ] The GitHub link of each step is built by the server as `https://github.com/<owner>/<repo>/blob/<sha>/<path>` (T1).
 - [ ] Model and repository text renders as text nodes; backtick spans render as inline code; no markdown, HTML or autolinks (T4).
 - [ ] The cached record matches the GuidedTour schema, including the first 500 lines of each step's file and its total line count.

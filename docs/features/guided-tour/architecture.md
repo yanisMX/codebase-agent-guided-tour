@@ -176,8 +176,8 @@ Internal parts (internal seams, tested only through `analyse`/`loadTour` unless 
 - **Archive reader**: byte stream → archive listing + source file contents + `package.json`, or a refusal. Streams gunzip → tar, enforces every Limits row during streaming, normalises paths, filters source files. After the 200th source file it stops buffering bodies but keeps counting headers so the refusal can say how many files there are.
 - **Source-file filter**: a path is a source file when it is under `src/`, `app/` or `lib/` at the repository root; has extension `.ts .tsx .mts .cts .js .jsx .mjs .cjs`; is not under any `node_modules`, `dist`, `build`, `out`, `.next`, `coverage`, `vendor` segment; is not `*.d.ts`, a test file (`*.test.*`, `*.spec.*`, or under a `__tests__` segment), `*.min.*`, `*.generated.*`, `*.gen.*`, a lockfile; and is at most 128 KB (a larger file is treated as generated and skipped). Root folders exist but no file passes the extension filter → `not_typescript`. No root folder → `no_source_roots`.
 - **Static analysis** (no AI): file tree; import graph (relative specifiers resolved against the listing with the usual extension and `index` resolution; bare specifiers kept as external package names); `package.json` fields `name`, `description`, `main`, `module`, `exports`, `bin`, `scripts`; candidate entry points ranked: `package.json` targets mapped back to sources (`dist/x.js` → `src/x.ts` when present), then conventions (`src/index.*`, `src/main.*`, `src/cli.*`, `app/layout.*`, `app/page.*`, `lib/index.*`), then files with no importers.
-- **Cost estimator**: the planned requests → estimated USD, using `ceil(chars / 3)` tokens and the prices in config (formula under T6).
-- **Summaries stage**: groups source files into batches (≤ 25 files and ≤ 60,000 estimated input tokens per batch, so every Haiku request stays far below Haiku's 100,000-token higher-price threshold), runs 3 batches at a time, one Haiku call each. Output schema: list of `{path, summary}`; each summary is truncated to 400 chars; a path not in the batch is dropped; a file with no summary gets an empty one. Haiku output is untrusted data: it only ever feeds the composition prompt as delimited data, never the page.
+- **Cost estimator**: the planned requests → estimated USD, using `ceil(chars / 1.8)` tokens (spike: `chars / 3` under-estimated by up to 50 %) and the prices in config (formula under T6).
+- **Summaries stage**: groups source files into batches (≤ 25 files and ≤ 80,000 estimated input tokens per batch; with the `chars / 1.8` estimator the spike's worst batch measured about 0.9 × its estimate, so every Haiku request stays below Haiku's 100,000-token higher-price threshold), runs 3 batches at a time, one Haiku call each. A response that stops on `max_tokens` is a parse failure: that batch's files get empty summaries, no retry. Output schema: list of `{path, summary}`; each summary is truncated to 400 chars; a path not in the batch is dropped; a file with no summary gets an empty one. Haiku output is untrusted data: it only ever feeds the composition prompt as delimited data, never the page.
 - **Composition stage**: one Sonnet call with the static analysis and the summaries, structured output (schema in Data model), then the **tour validator**: 5 to 10 steps; each `path` is an exact member of the archive listing (set membership); paths unique; lengths within the caps. Invalid → one regeneration if the retry gate passes (measured spend so far + composition estimate ≤ $0.20, and ≥ 130 s left before the deadline), else `failed`.
 - **Limits and cache gate**: owns the Redis key layout (Data model), the burst limit, the daily per-IP limit, the global daily cap, the cache and the in-flight lock.
 
@@ -267,7 +267,7 @@ No other data is stored. No raw IP, no URL history, no user identifier.
 
 - **GitHub REST API** (`api.github.com`): 2 calls per request (repository, commit of the default branch) plus the tarball redirect. With the fine-grained token: 5,000 requests per hour; without it: 60 per hour per egress IP, which Vercel functions share, so the token is required in production. Private and missing repositories both return 404.
 - **codeload.github.com**: tarball body, reached only through the single allowed redirect.
-- **Claude API**: `claude-haiku-5-5` (summaries), `claude-sonnet-5-5` (composition). Prices (2026-11-15, per MTok): Haiku 5.5 $0.10 in / $0.50 out for prompts up to 100,000 tokens ($0.50 / $2.50 above); Sonnet 5.5 $2 in / $10 out. Start-tier rate limits are 4,000 RPM and 2M ITPM per model, far above one analysis; a new organisation may start in a lower Evaluation tier and ramp limits can return 429 on bursts, so batches run 3 at a time and the SDK retries twice.
+- **Claude API**: `claude-haiku-5-5` (summaries), `claude-sonnet-5-5` (composition). Prices (2026-11-15, per MTok): Haiku 5.5 $0.10 in / $0.50 out for prompts up to 100,000 tokens ($0.50 / $2.50 above); Sonnet 5.5 $2 in / $10 out. Observed workspace limits (spike, 2026-11-15, response headers): 13,000 RPM, 10M input and 2M output tokens per minute, far above one analysis, and no 429 over 16 calls; ramp limits can still return 429 on bursts, so batches run 3 at a time and the SDK retries twice.
 - **Upstash Redis** (REST, region matched to the Vercel function region `iad1` / `us-east-1`).
 
 ## Threat model
@@ -318,11 +318,11 @@ No server actions, no other route handlers.
 | Total source bytes | 1.5 MB | Archive reader |
 | `package.json` bytes | 256 KB | Archive reader |
 | Files per Haiku batch | 25 | Summaries stage |
-| Estimated input tokens per Haiku batch | 60,000 | Summaries stage |
+| Estimated input tokens per Haiku batch | 80,000 (estimator `ceil(chars / 1.8)`) | Summaries stage |
 | Parallel Haiku calls | 3 | Summaries stage |
-| Haiku `max_tokens` per batch | 3,000 | Config |
+| Haiku `max_tokens` per batch | 4,000 (spike: 3,000 truncated one 25-file batch) | Config |
 | Summary length | 400 chars | Summaries stage |
-| Sonnet `max_tokens` | 4,096 | Config |
+| Sonnet `max_tokens` | 4,096 (spike: typical output about 1,500; kept as margin) | Config |
 | SDK `maxRetries` | 2 | Claude adapter |
 | Timeout per Haiku call / Sonnet call | 45 s / 150 s | Claude adapter |
 | Composition attempts | 2 (1 retry, only through the retry gate) | Composition stage |
@@ -386,7 +386,7 @@ No server actions, no other route handlers.
 
 2. **Tour accuracy** (riskiest belief): the validator makes invalid paths impossible to show; order quality is measured by the evaluation (ticket 11).
 3. **Cost**: worst case at the limits is about $0.20 (1.5 MB of source: Haiku about $0.07 with output, Sonnet about $0.13), which the pre-check refuses; a typical 50-file repository is about $0.08, $0.15 with a retry. Measured by the spike and the evaluation.
-4. **Anthropic Evaluation tier and ramp limits** on a new organisation: 429s on bursts. Mitigated by 3 parallel calls and SDK retries; the spike reveals the actual tier.
+4. **Ramp limits**: 429s on bursts remain possible. Mitigated by 3 parallel calls and SDK retries. Spike: observed limits are high (Integrations) and no 429 occurred.
 5. **Next 16 API details** (`proxy.ts`, `after()`, nonce with `next-themes`): implementers confirm against the Next.js docs of the installed version.
 
 ## Decisions
@@ -394,7 +394,7 @@ No server actions, no other route handlers.
 - Single streaming request per analysis, on Vercel Hobby (ADR 0001).
 - Upstash Redis as the only store: tour cache, counters, locks (ADR 0002).
 - The daily IP slot and the global slot are consumed just before the first model call, not at request time: refused repositories and GitHub failures cost the Contributor nothing; the burst limit covers the GitHub and download work done before. (Deviation from the catalog's order, where the rate limit comes first: the spec says cache hits do not count, and refusals should not either.)
-- Cost is estimated with `chars / 3`, no token-counting call.
+- Cost is estimated with `ceil(chars / 1.8)`, no token-counting call (changed from `chars / 3` after the ticket 01 spike, user decision 2026-11-15). Haiku `max_tokens` raised to 4,000, batch cap 80,000 estimated tokens; Sonnet stays at 4,096 and 150 s.
 - Retry of composition only when measured spend plus a new composition estimate stays ≤ $0.20 and ≥ 130 s remain.
 - `/tree/<branch>` in a URL is accepted and ignored: tours are of the default branch at its current commit.
 - Files above 128 KB are treated as generated and skipped instead of refusing the repository.
