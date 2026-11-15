@@ -66,7 +66,7 @@ describe("analyse: repository URL validation (seam 1)", () => {
     expect(outcome.kind).not.toBe("refused");
   });
 
-  it("ends with a failed outcome carrying only the request id for a valid URL until the tour pipeline exists", async () => {
+  it("ends with a failed outcome carrying only the request id for a valid URL when no model is reachable", async () => {
     const { analyse } = setup();
     expect(await analyse("https://github.com/owner/repo")).toEqual({ kind: "failed", requestId: "req-1" });
   });

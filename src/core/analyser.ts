@@ -1,12 +1,18 @@
 import { parseRepositoryUrl } from "@/core/url";
 import { readArchive } from "@/core/archive";
+import { composeTour } from "@/core/composition";
+import { createUsageMeter } from "@/core/cost";
+import { analyseStructure } from "@/core/static-analysis";
+import { summariseFiles } from "@/core/summaries";
+import { excerpt, githubFileUrl, GuidedTourSchema, tourKey, type GuidedTour } from "@/core/tour";
 import type { Analyser, AnalyserDeps, AnalysisOutcome, LogLine } from "@/core/types";
 
 const SHA = /^[0-9a-f]{40}$/;
 
 /**
- * Analysis core. Tickets 02 and 03 implement validation, repository resolution and the archive
- * read. A repository that passes still ends in `failed` until the tour pipeline (ticket 04) exists.
+ * Analysis core: URL validation, repository resolution, archive read, static analysis, summaries,
+ * composition and the tour validator. Only a validated tour is stored or returned (T1). Cost
+ * controls, limits and the cache lookup belong to tickets 05 to 07.
  */
 export function createAnalyser(deps: AnalyserDeps): Analyser {
   return {
@@ -46,16 +52,80 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       }
       onProgress?.({ stage: "reading_structure" });
 
-      return finish(
-        { kind: "failed", requestId },
-        { reason: "not_implemented", sourceFiles: read.listing.length, sourceBytes: read.sourceBytes },
-      );
+      const sources = read.listing.map((path) => ({ path, content: read.files.get(path) ?? "" }));
+      const structure = analyseStructure({ listing: read.listing, files: read.files, packageJson: read.packageJson });
+      const meter = createUsageMeter(deps.config.models);
+      const repoName = `${metadata.owner}/${metadata.name}`;
+      const counts = { sourceFiles: read.listing.length, sourceBytes: read.sourceBytes };
+
+      const summaries = await summariseFiles({
+        repo: repoName,
+        files: sources,
+        claude: deps.claude,
+        config: deps.config,
+        meter,
+        onProgress: (filesDone, filesTotal) => onProgress?.({ stage: "summarising", filesDone, filesTotal }),
+      });
+
+      onProgress?.({ stage: "composing" });
+      const listing = new Set(read.listing);
+      const composition = await composeTour({
+        structure: { repo: repoName, ...structure },
+        summaries,
+        listing,
+        claude: deps.claude,
+        config: deps.config,
+        meter,
+        remainingMs: () => started + deps.config.limits.analysisDeadlineMs - deps.now().getTime(),
+      });
+      const totals = meter.totals();
+      const measured = {
+        ...counts,
+        inputTokens: totals.haiku.inputTokens + totals.sonnet.inputTokens,
+        outputTokens: totals.haiku.outputTokens + totals.sonnet.outputTokens,
+        costUsd: totals.costUsd,
+        compositionAttempts: composition.attempts,
+        pathsChecked: composition.pathsChecked,
+        pathsValid: composition.pathsValid,
+      };
+      if (!composition.ok) return finish({ kind: "failed", requestId }, { reason: "invalid_tour", ...measured });
+
+      const sha = commit.sha;
+      const tour: GuidedTour = {
+        version: 1,
+        repo: { owner: metadata.owner, name: metadata.name, sha, defaultBranch: metadata.defaultBranch },
+        generatedAt: deps.now().toISOString(),
+        overview: composition.output.overview,
+        steps: composition.output.steps.map((step) => ({
+          ...step,
+          githubUrl: githubFileUrl(metadata.owner, metadata.name, sha, step.path),
+          code: excerpt(read.files.get(step.path) ?? "", deps.config.limits.codeLinesPerStep),
+        })),
+        usage: {
+          haiku: totals.haiku,
+          sonnet: totals.sonnet,
+          compositionAttempts: composition.attempts,
+          costUsd: totals.costUsd,
+          durationMs: deps.now().getTime() - started,
+        },
+      };
+      // The record must satisfy the schema before it is stored: nothing else is ever cached.
+      if (!GuidedTourSchema.safeParse(tour).success) return finish({ kind: "failed", requestId }, { reason: "invalid_record", ...measured });
+      await deps.store.set(tourKey({ owner: metadata.owner, repo: metadata.name, sha }), JSON.stringify(tour), deps.config.ttl.tourSeconds);
+      return finish({ kind: "tour", tour, cached: false }, measured);
     },
 
     async loadTour({ owner, repo, sha }) {
       const parsed = parseRepositoryUrl(`https://github.com/${owner}/${repo}`);
       if (!parsed.ok || !SHA.test(sha)) return null;
-      return null; // the tour store arrives with ticket 04
+      const stored = await deps.store.get(tourKey({ owner, repo, sha }));
+      if (stored === null) return null;
+      try {
+        const record = GuidedTourSchema.safeParse(JSON.parse(stored));
+        return record.success ? record.data : null;
+      } catch {
+        return null;
+      }
     },
   };
 }

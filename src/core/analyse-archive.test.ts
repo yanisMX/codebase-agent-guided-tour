@@ -54,9 +54,9 @@ describe("analyse: resolving the repository (seam 1)", () => {
 
   it("downloads the archive once, from the resolved commit, and reports the stages in order", async () => {
     const { analyse, github, stages, logs } = setup({ sha: "a".repeat(40), archive: archiveOf(validEntries()) });
-    expect(await analyse()).toEqual({ kind: "failed", requestId: "req-1" }); // tour stages arrive with ticket 04
+    expect(await analyse()).toEqual({ kind: "failed", requestId: "req-1" }); // no model is reachable here
     expect(github.calls.filter((c) => c.startsWith("openArchive"))).toEqual([`openArchive owner/repo@${"a".repeat(40)}`]);
-    expect(stages).toEqual([{ stage: "downloading" }, { stage: "reading_structure" }]);
+    expect(stages.slice(0, 2)).toEqual([{ stage: "downloading" }, { stage: "reading_structure" }]);
     expect(logs[0]).toMatchObject({ sourceFiles: 4 });
   });
 

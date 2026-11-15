@@ -20,13 +20,13 @@ test.describe("landing form (seam 2)", () => {
     await expect(page.locator(`#${errorId}`)).toContainText("That doesn't look like a GitHub repository URL");
   });
 
-  test("a valid URL reaches the core and ends in the failure message with a request id", async ({ page }) => {
+  test("a tour the validator rejects ends in the failure message with a request id", async ({ page }) => {
     await page.goto("/");
-    await page.getByLabel("GitHub repository URL").fill("https://github.com/fixtures/valid");
+    await page.getByLabel("GitHub repository URL").fill("https://github.com/fixtures/bad-model");
     await page.getByRole("button", { name: "Show me the tour" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Something went wrong while building the tour" })).toBeVisible();
     await expect(page.getByText(/Request id:/)).toBeVisible();
-    await expect(page.getByLabel("GitHub repository URL")).toHaveValue("https://github.com/fixtures/valid");
+    await expect(page.getByLabel("GitHub repository URL")).toHaveValue("https://github.com/fixtures/bad-model");
   });
 
   for (const [repo, heading, body] of [
