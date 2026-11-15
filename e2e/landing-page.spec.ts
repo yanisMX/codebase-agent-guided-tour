@@ -55,7 +55,7 @@ test.describe("landing content and layout (seam 2)", () => {
     await expect(code).toHaveAttribute("tabindex", "0");
     await expect(code).toContainText("createStore");
     // Highlighted on the server by Shiki (the real CodePane): coloured token spans.
-    expect(await code.locator(".tok").count()).toBeGreaterThan(20);
+    expect(await code.locator(".line span").count()).toBeGreaterThan(20);
     await expect(page.locator("img")).toHaveCount(0);
 
     // Limits, stated plainly.
@@ -82,10 +82,16 @@ test.describe("landing content and layout (seam 2)", () => {
     await expect(page.getByRole("button", { name: "Show me the tour" })).toBeEnabled();
   });
 
-  test("keyboard only: skip link, field, then Enter submits", async ({ page }) => {
+  test("keyboard only: skip link, the bar, the field, then Enter submits", async ({ page }) => {
     await page.goto("/");
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Guided tour, home" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "How it works" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "New analysis" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("GitHub repository URL")).toBeFocused();
     await page.keyboard.type("https://github.com/fixtures/valid");
@@ -95,33 +101,13 @@ test.describe("landing content and layout (seam 2)", () => {
 
   test("keyboard only: Tab reaches the example button and Space fills the field", async ({ page }) => {
     await page.goto("/");
-    await page.keyboard.press("Tab"); // skip link
-    await page.keyboard.press("Tab"); // field
+    await page.getByLabel("GitHub repository URL").focus();
     await page.keyboard.press("Tab"); // submit
     await page.keyboard.press("Tab"); // example
     await expect(page.getByRole("button", { name: "Try an example: pmndrs/zustand" })).toBeFocused();
     await page.keyboard.press("Space");
     await expect(page.getByLabel("GitHub repository URL")).toHaveValue("https://github.com/pmndrs/zustand");
   });
-});
-
-test.describe("light and dark follow the system (seam 2)", () => {
-  for (const [scheme, bg, fg] of [
-    ["light", "rgb(255, 255, 255)", "rgb(10, 10, 10)"],
-    ["dark", "rgb(10, 10, 10)", "rgb(250, 250, 250)"],
-  ] as const) {
-    test.describe(scheme, () => {
-      test.use({ colorScheme: scheme });
-      test("page background and headline come from the tokens", async ({ page }) => {
-        await page.goto("/");
-        const colors = await page.evaluate(() => ({
-          bg: getComputedStyle(document.documentElement).backgroundColor,
-          h1: getComputedStyle(document.querySelector("h1")!).color,
-        }));
-        expect(colors).toEqual({ bg, h1: fg });
-      });
-    });
-  }
 });
 
 test.describe("motion (seam 2, AC 15)", () => {
@@ -171,9 +157,9 @@ test.describe("CSP (seam 2, T8)", () => {
 });
 
 for (const viewport of VIEWPORTS.filter((v) => v.width !== 768)) {
-  for (const scheme of ["light", "dark"] as const) {
-    test.describe(`axe at ${viewport.name}, ${scheme} (seam 2)`, () => {
-      test.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme: scheme });
+  {
+    test.describe(`axe at ${viewport.name} (seam 2)`, () => {
+      test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
       test("the whole landing has no violations, contrast included", async ({ page }) => {
         await page.goto("/");

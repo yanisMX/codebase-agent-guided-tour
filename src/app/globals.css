@@ -1,50 +1,49 @@
 @import "tailwindcss";
 
-/* Tokens from design.md (Handoff, "Design tokens used"). */
+/* Tokens from design.md (v2, Handoff "Design tokens used"). One dark theme: no light block, no
+   prefers-color-scheme branch anywhere (owner decision, AC15). */
 :root {
-  --radius: 0.5rem;
-  --background: #ffffff;
-  --foreground: #0a0a0a;
-  --muted-foreground: #525252;
-  --primary: #4338ca;
-  --primary-foreground: #ffffff;
-  --border: #e5e5e5;
-  --input: #737373;
-  --ring: #4338ca;
-  --destructive: #b91c1c;
-  --code-bg: #f6f8fa;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #fafafa;
-    --muted-foreground: #a3a3a3;
-    --primary: #a5b4fc;
-    --primary-foreground: #0a0a0a;
-    --border: #262626;
-    --input: #8a8a8a;
-    --ring: #a5b4fc;
-    --destructive: #fca5a5;
-    --code-bg: #0d1117;
-  }
+  color-scheme: dark;
+  --radius: 0.75rem;
+  --background: #06070b;
+  --surface-1: #0d0f16;
+  --surface-2: #141722;
+  --code-bg: #0a0c12;
+  --foreground: #f2f4fa;
+  --muted-foreground: #a3a9bc;
+  --muted-hero: #bcc1d1;
+  --primary: #a5b4fc;
+  --primary-2: #c4b5fd;
+  --primary-foreground: #0a0b12;
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.14);
+  --input: #7c839c;
+  --ring: #a5b4fc;
+  --destructive: #fca5a5;
+  --success: #86efac;
+  --header-h: 3.5rem;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
+  --color-muted-hero: var(--muted-hero);
   --color-primary: var(--primary);
+  --color-primary-2: var(--primary-2);
   --color-primary-foreground: var(--primary-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
   --color-code-bg: var(--code-bg);
   --radius-lg: var(--radius);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 html {
@@ -71,7 +70,7 @@ html {
   }
 }
 
-/* Code: tokens carry a light and a dark colour (Shiki dual themes); the media query picks one. */
+/* Code: one colour per token (single Shiki theme), set inline on each span. */
 .code-pre {
   width: max-content;
   min-width: 100%;
@@ -93,19 +92,9 @@ html {
   margin-right: 1rem;
   padding-right: 0.75rem;
   text-align: right;
-  color: var(--muted-foreground);
+  color: #7d8499;
   background: var(--code-bg);
   user-select: none;
-}
-
-.tok {
-  color: var(--tok-light);
-}
-
-@media (prefers-color-scheme: dark) {
-  .tok {
-    color: var(--tok-dark);
-  }
 }
 
 /* The explanation fades in on a step change, never under reduced motion. */
@@ -140,8 +129,71 @@ html {
   animation-delay: calc(var(--i, 0) * 90ms);
 }
 
+
+/* Every focusable control: 2 px ring with a 2 px offset in the background colour, plus a soft glow
+   (the glow is decoration, the ring is the indicator). Unlayered, so it wins over utility rings. */
+.focus-ring {
+  outline: none;
+}
+.focus-ring:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--ring),
+    0 0 18px 2px rgb(165 180 252 / 0.35);
+}
+
+/* The accent gradient: primary button, logo square, current step chip. */
+.accent-fill {
+  background-image: linear-gradient(135deg, var(--primary), var(--primary-2));
+  color: var(--primary-foreground);
+  box-shadow: 0 8px 28px -6px rgb(129 140 248 / 0.55);
+}
+.accent-fill:hover:not(:disabled) {
+  background-image: linear-gradient(135deg, #c7d2fe, #ddd6fe);
+  box-shadow: 0 10px 34px -6px rgb(129 140 248 / 0.7);
+}
+.accent-fill:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--ring),
+    0 0 18px 2px rgb(165 180 252 / 0.35);
+}
+
+/* Navigation dialog (design.md "Navigation bar"). The scrim and the card are styled here because
+   ::backdrop cannot be reached by utilities. */
+.nav-dialog::backdrop {
+  background: rgb(3 4 8 / 0.7);
+  backdrop-filter: blur(6px);
+}
+
+/* Not-found and error screens mark themselves with data-tour-missing: the bar then drops the tour
+   context (repository, commit, Copy link). Pure CSS, so the server-rendered bar is already right. */
+body:has([data-tour-missing]) [data-nav-context] {
+  display: none;
+}
+
+/* Gradient headline text needs a fallback where the author colours are replaced (forced colours). */
+.grad-text {
+  background-image: linear-gradient(135deg, #fff, var(--primary) 55%, var(--primary-2));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+@media (forced-colors: active) {
+  .grad-text {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* Reduced motion: one global rule removes every animation and transition (hover lifts, glows, entrance). */
 @media (prefers-reduced-motion: reduce) {
-  [data-enter] {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

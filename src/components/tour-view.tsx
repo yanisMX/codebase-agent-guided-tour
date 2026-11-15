@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { Check, Copy } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useAnnounce } from "@/components/announcer";
 import { Button } from "@/components/ui/button";
 import { CodePane } from "@/components/code-pane";
 import { InlineText } from "@/components/inline-text";
@@ -24,8 +24,7 @@ export type TourViewData = {
   }[];
 };
 
-const focusRing =
-  "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+const focusRing = "focus-ring";
 
 /** Targets of the keyboard shortcut that must keep the arrow keys: the code region, fields, dialogs. */
 const KEEPS_ARROWS = '[role="region"], input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [role="dialog"]';
@@ -42,12 +41,10 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
   const total = tour.steps.length;
   const [current, setCurrent] = useState(initialStep); // 0 is the overview
   const [visited, setVisited] = useState<Set<number>>(() => new Set(initialStep > 0 ? [initialStep] : []));
-  const [announcement, setAnnouncement] = useState("");
+  const announce = useAnnounce();
   const [fade, setFade] = useState(false);
-  const [copied, setCopied] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const sheet = useRef<HTMLDialogElement>(null);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const firstRender = useRef(true);
   const step = current > 0 ? tour.steps[current - 1] : undefined;
 
@@ -56,7 +53,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
     setCurrent(index);
     setFade(true);
     if (index > 0) setVisited((seen) => new Set(seen).add(index));
-    setAnnouncement(index === 0 ? `Overview of ${name}` : `Step ${index} of ${total}: ${tour.steps[index - 1].path}`);
+    announce(index === 0 ? `Overview of ${name}` : `Step ${index} of ${total}: ${tour.steps[index - 1].path}`);
   };
 
   // Keep the document in step with the state: title, URL (no history entry), focus on the heading.
@@ -86,58 +83,13 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
     return () => document.removeEventListener("keydown", onKeyDown);
   });
 
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setAnnouncement("Link copied");
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 3000);
-    } catch {
-      setAnnouncement("Couldn't copy the link. Copy it from the address bar.");
-    }
-  };
-
   const select = (index: number) => {
     sheet.current?.close();
     go(index);
   };
 
   return (
-    <div className="flex min-h-dvh flex-col [--header-h:3.5rem] [--stepper-h:3rem]">
-      <header className="sticky top-0 z-20 h-[var(--header-h)] border-b border-border bg-background">
-        <div className="mx-auto flex h-full max-w-7xl items-center gap-x-4 px-4">
-          <Link href="/" className={cn("inline-flex min-h-11 shrink-0 items-center rounded-lg font-semibold", focusRing)}>
-            Guided tour
-          </Link>
-          <a
-            href={`https://github.com/${owner}/${name}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`${owner}/${name}`}
-            className={cn("inline-block min-w-0 truncate rounded-lg font-mono text-primary underline", focusRing)}
-          >
-            {owner}/{name}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-          <a
-            href={`https://github.com/${owner}/${name}/commit/${sha}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`${sha.slice(0, 7)}, analysed at commit ${sha}. Opens the commit on GitHub.`}
-            className={cn("shrink-0 rounded-lg font-mono text-sm text-muted-foreground underline", focusRing)}
-          >
-            {sha.slice(0, 7)}
-          </a>
-          <Button variant="outline" className="ml-auto shrink-0 px-3 md:px-4" onClick={copyLink}>
-            {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
-            <span className="sr-only md:not-sr-only">{copied ? "Link copied" : "Copy link"}</span>
-          </Button>
-        </div>
-      </header>
-
+    <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-[radial-gradient(60%_40%_at_50%_0%,rgb(99_102_241/0.16),transparent)] bg-fixed bg-no-repeat [--stepper-h:3rem]">
       <nav aria-label="Tour steps" className="border-b border-border bg-background lg:sticky lg:top-[var(--header-h)] lg:z-10">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2 lg:h-[var(--stepper-h)]">
           <Button variant="outline" className="lg:hidden" onClick={() => sheet.current?.showModal()}>
@@ -153,7 +105,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                 className={cn(
                   "inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium",
                   focusRing,
-                  current === 0 ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-border/40",
+                  current === 0 ? "accent-fill border-transparent" : "border-input hover:bg-white/[0.06]",
                 )}
               >
                 Overview
@@ -172,11 +124,11 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                     className={cn(
                       "inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-medium",
                       focusRing,
-                      current === index ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-border/40",
+                      current === index ? "accent-fill border-transparent" : "border-input hover:bg-white/[0.06]",
                     )}
                   >
                     {index}
-                    {seen && <Check aria-hidden className="size-3.5" />}
+                    {seen && <Check aria-hidden className="size-3.5 text-success" />}
                   </button>
                 </li>
               );
@@ -191,7 +143,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
         onClick={(event) => {
           if (event.target === event.currentTarget) sheet.current?.close();
         }}
-        className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-auto rounded-t-lg border border-border bg-background p-0 text-foreground backdrop:bg-black/60 lg:hidden"
+        className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-auto rounded-t-[1.25rem] border border-border-strong bg-surface-2 p-0 text-foreground backdrop:bg-[rgb(3_4_8/0.7)] backdrop:backdrop-blur-[6px] lg:hidden"
       >
         <div className="space-y-3 p-4">
           <div className="flex items-center justify-between gap-3">
@@ -208,7 +160,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                 type="button"
                 aria-current={current === 0 ? "step" : undefined}
                 onClick={() => select(0)}
-                className={cn("flex min-h-11 w-full items-center rounded-lg px-2 text-left", focusRing, current === 0 && "bg-primary text-primary-foreground")}
+                className={cn("flex min-h-11 w-full items-center rounded-lg px-2 text-left", focusRing, current === 0 && "accent-fill")}
               >
                 Overview
               </button>
@@ -226,7 +178,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                     className={cn(
                       "flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-lg px-2 py-1 text-left",
                       focusRing,
-                      current === index && "bg-primary text-primary-foreground",
+                      current === index && "accent-fill",
                     )}
                   >
                     <span aria-hidden>{index}:</span>
@@ -234,7 +186,7 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
                     <span className="text-sm">
                       <InlineText text={s.label} />
                     </span>
-                    {seen && <Check aria-hidden className="size-4" />}
+                    {seen && <Check aria-hidden className="size-4 text-success" />}
                   </button>
                 </li>
               );
@@ -267,14 +219,20 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
             </p>
             <Button onClick={() => go(1)}>Start the tour</Button>
             <h2 className="pt-4 text-lg font-semibold">Steps in this tour</h2>
-            <ol className="space-y-1">
+            <ol className="space-y-2">
               {tour.steps.map((s, i) => (
                 <li key={s.path}>
                   <button
                     type="button"
                     onClick={() => go(i + 1)}
-                    className={cn("min-h-11 rounded-lg py-1 text-left underline lg:min-h-8", focusRing)}
+                    className={cn(
+                      "flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-2xl border border-border-strong bg-surface-1 px-4 py-2 text-left transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-primary/50 lg:min-h-8",
+                      focusRing,
+                    )}
                   >
+                    <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full border border-border-strong font-mono text-xs">
+                      {i + 1}
+                    </span>
                     <span className="break-all font-mono">{s.path}</span> <InlineText text={s.label} />
                   </button>
                 </li>
@@ -285,7 +243,22 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
           <div className="flex flex-1 flex-col gap-6 lg:grid lg:grid-cols-[clamp(360px,40%,520px)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 lg:gap-y-6">
             <section aria-labelledby="tour-heading" key={current} className={cn("min-w-0 space-y-4 lg:col-start-1 lg:row-start-1", fade && "step-fade")}>
               <p className="text-sm text-muted-foreground">
-                Step {current} of {total}
+                <span>
+                  Step {current} of {total}
+                </span>
+                {/* Below 640 px the commit leaves the bar and lives here. */}
+                <span className="sm:hidden">
+                  {" · "}
+                  <a
+                    href={`https://github.com/${owner}/${name}/commit/${sha}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${sha.slice(0, 7)}, analysed at commit ${sha}. Opens the commit on GitHub.`}
+                    className={cn("inline-flex min-h-11 items-center rounded-lg font-mono underline", focusRing)}
+                  >
+                    {sha.slice(0, 7)}
+                  </a>
+                </span>
               </p>
               <h1 id="tour-heading" ref={heading} tabIndex={-1} className="break-words font-mono text-xl font-semibold outline-none">
                 {step.path}
@@ -338,9 +311,6 @@ export function TourView({ tour, initialStep = 0 }: { tour: TourViewData; initia
         )}
       </main>
 
-      <div role="status" aria-live="polite" className="sr-only">
-        {announcement}
-      </div>
     </div>
   );
 }

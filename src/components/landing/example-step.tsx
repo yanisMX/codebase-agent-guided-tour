@@ -51,7 +51,7 @@ export async function ExampleStep() {
   const lines = await highlight(STEP.code, STEP.path);
   const totalLines = STEP.code.split("\n").length;
   return (
-    <div role="region" aria-label="An example tour step" className="min-w-0 space-y-5 rounded-lg border border-border p-5 sm:p-6">
+    <div role="region" aria-label="An example tour step" className="min-w-0 space-y-5 rounded-2xl border border-border-strong bg-surface-1 p-5 sm:p-6">
       <h2 className="sr-only">An example tour step</h2>
       <h3 className="break-words font-mono text-xl font-semibold">{STEP.path}</h3>
       <div className="space-y-1">

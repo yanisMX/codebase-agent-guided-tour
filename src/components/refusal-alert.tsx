@@ -1,6 +1,7 @@
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeRetry } from "@/web/retry-time";
+import { sourceFiles } from "@/web/source-files";
 
 /** One table for refusal copy (design.md, "Copy: validation and refusals"). */
 
@@ -38,7 +39,7 @@ function copyFor(refusal: RefusalView): { heading: string; body: React.ReactNode
         heading: "This repository is too large for now",
         body: (
           <>
-            It has {typeof refusal.count === "number" ? refusal.count : "more than 200"} source files in {code("src/")}, {code("app/")} and {code("lib/")}.
+            It has {sourceFiles(refusal.count, "more than 200")} in {code("src/")}, {code("app/")} and {code("lib/")}.
             Tours are limited to 200 so they stay accurate and free. Try a smaller repository.
           </>
         ),
@@ -49,7 +50,7 @@ function copyFor(refusal: RefusalView): { heading: string; body: React.ReactNode
         heading: "This repository is too small for a tour",
         body: (
           <>
-            It has {typeof refusal.count === "number" ? refusal.count : "fewer than 3"} source files in {code("src/")}, {code("app/")} and {code("lib/")}.
+            It has {sourceFiles(refusal.count, "fewer than 3")} in {code("src/")}, {code("app/")} and {code("lib/")}.
             A tour needs at least 3 to be useful. Try a larger repository.
           </>
         ),
@@ -96,7 +97,7 @@ function copyFor(refusal: RefusalView): { heading: string; body: React.ReactNode
 
 function AlertShell({ heading, headingRef, children }: { heading: string; headingRef: React.Ref<HTMLHeadingElement>; children: React.ReactNode }) {
   return (
-    <div role="alert" className="flex gap-2 rounded-lg border border-destructive p-4 text-destructive">
+    <div role="alert" className="flex gap-2 rounded-2xl border border-destructive bg-surface-1 p-4 text-destructive">
       <AlertCircle aria-hidden="true" className="mt-1 size-5 shrink-0" />
       <div>
         <h2 ref={headingRef} tabIndex={-1} className="font-semibold outline-none">
@@ -156,7 +157,7 @@ export function RefusalAlert({
 }) {
   const { heading, body, edit } = copyFor(refusal);
   return (
-    <div role="alert" className="flex gap-2 rounded-lg border border-destructive p-4 text-destructive">
+    <div role="alert" className="flex gap-2 rounded-2xl border border-destructive bg-surface-1 p-4 text-destructive">
       <AlertCircle aria-hidden="true" className="mt-1 size-5 shrink-0" />
       <div>
         <h2 ref={headingRef} tabIndex={-1} className="font-semibold outline-none">

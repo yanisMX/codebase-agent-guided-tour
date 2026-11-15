@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
+import { useAnnounce } from "@/components/announcer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,15 +30,18 @@ function repoName(url: string): string {
   return match ? `${match[1]}/${match[2].replace(/\.git$/i, "")}` : "this repository";
 }
 
-export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
+export function UrlForm({ initialUrl = "", onUrlChange }: { initialUrl?: string; onUrlChange?: (url: string) => void }) {
   const [url, setUrl] = useState(initialUrl);
+  const announce = useAnnounce();
   const [status, setStatus] = useState<Status>({ kind: "idle" });
-  const [announcement, setAnnouncement] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const alertRef = useRef<HTMLHeadingElement>(null);
   const progressRef = useRef<HTMLHeadingElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const focusFieldRef = useRef(false);
+
+  // Leaving the form (the navigation dialog closing) abandons the client wait; the server keeps working and caches the result.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const checking = status.kind === "checking";
   const invalidUrl = status.kind === "refused" && status.reason === "invalid_url";
@@ -69,7 +73,7 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
     const controller = new AbortController();
     abortRef.current = controller;
     setStatus({ kind: "checking" });
-    setAnnouncement("");
+    announce("");
     let lastStage = 0;
     const onLine = (line: StreamLine) => {
       if (line.type !== "stage" || controller.signal.aborted) return;
@@ -88,7 +92,7 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
       // One polite announcement per stage change, never per file.
       if (stage !== lastStage) {
         lastStage = stage;
-        setAnnouncement(STAGES[index].label);
+        announce(STAGES[index].label);
       }
     };
 
@@ -112,7 +116,7 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
       const target = /^\/tour\/([^/]+)\/([^/]+)\/([0-9a-f]{40})$/.exec(terminal.href);
       if (terminal.cached && target) {
         setStatus({ kind: "opening", repo: `${target[1]}/${target[2]}`, sha: target[3] });
-        setAnnouncement("Opening your tour");
+        announce("Opening your tour");
       }
       window.location.assign(terminal.href);
       return;
@@ -127,22 +131,15 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
   function cancel() {
     abortRef.current?.abort();
     focusFieldRef.current = true;
-    setAnnouncement("");
+    announce("");
     setStatus({ kind: "idle" });
   }
 
   const editUrl = () => inputRef.current?.focus();
 
-  const live = (
-    <p data-live-region role="status" aria-live="polite" className="sr-only">
-      {announcement}
-    </p>
-  );
-
   if (status.kind === "opening") {
     return (
       <div>
-        {live}
         <OpeningTour repo={status.repo} sha={status.sha} headingRef={progressRef} />
       </div>
     );
@@ -151,7 +148,6 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
   if (status.kind === "analysing") {
     return (
       <div>
-        {live}
         <AnalysisProgress
           repo={repoName(url)}
           stage={status.stage}
@@ -167,7 +163,6 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
 
   return (
     <form onSubmit={submit} noValidate aria-busy={checking} className="space-y-4">
-      {live}
       {status.kind === "refused" && !invalidUrl && <RefusalAlert refusal={status} headingRef={alertRef} onEdit={editUrl} />}
       {(status.kind === "failed" || status.kind === "offline") && (
         <FailureAlert
@@ -192,7 +187,10 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
           placeholder="https://github.com/owner/repo"
           value={url}
           readOnly={checking}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            onUrlChange?.(e.target.value);
+          }}
           aria-invalid={invalidUrl || undefined}
           aria-describedby={invalidUrl ? "repo-url-error repo-url-help" : "repo-url-help"}
         />
@@ -219,9 +217,10 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
           disabled={checking}
           onClick={() => {
             setUrl(EXAMPLE_URL);
+            onUrlChange?.(EXAMPLE_URL);
             inputRef.current?.focus();
           }}
-          className="inline-flex min-h-11 items-center rounded-lg px-1 text-primary underline decoration-1 underline-offset-4 outline-none transition-[text-underline-offset] hover:underline-offset-8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
+          className="inline-flex min-h-11 items-center focus-ring rounded-lg px-1 text-primary underline decoration-1 underline-offset-4 transition-[text-underline-offset] hover:underline-offset-8 disabled:opacity-60"
         >
           Try an example: pmndrs/zustand
         </button>

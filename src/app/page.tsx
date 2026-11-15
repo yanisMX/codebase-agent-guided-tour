@@ -1,4 +1,3 @@
-import { Compass } from "lucide-react";
 import { UrlForm } from "@/components/url-form";
 import { ExampleStep } from "@/components/landing/example-step";
 import { buttonVariants } from "@/components/ui/button";
@@ -19,15 +18,8 @@ const STAGES = [
 export default function Home() {
   return (
     <>
-      <header className="border-b border-border">
-        <div className={`${WRAP} flex h-16 items-center gap-2`}>
-          <Compass aria-hidden="true" className="size-6 text-primary" />
-          <p className="text-lg font-semibold tracking-tight">Guided tour</p>
-        </div>
-      </header>
-
       <main id="main">
-        <section className="py-12 sm:py-16 lg:flex lg:min-h-[calc(100svh-4rem)] lg:items-center">
+        <section className="py-12 sm:py-16 lg:flex lg:min-h-[calc(100svh-3.5rem)] lg:items-center">
           <div className={`${WRAP} ${SPLIT} lg:items-start`}>
             <div className="space-y-6 lg:col-span-6">
               <h1
@@ -35,7 +27,7 @@ export default function Home() {
                 style={{ "--i": 0 } as React.CSSProperties}
                 className="text-balance text-[clamp(2.5rem,5vw+0.5rem,3.5rem)] font-semibold leading-[1.05] tracking-tight"
               >
-                Know where to start reading any TypeScript repo.
+                Know where to start reading <span className="grad-text">any TypeScript repo.</span>
               </h1>
               <p data-enter style={{ "--i": 1 } as React.CSSProperties} className="max-w-[60ch] text-lg text-muted-foreground">
                 Paste a public GitHub repository. Get a guided tour of 5 to 10 files, from the entry point to the core, with the code
@@ -51,14 +43,14 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="how-heading" className="border-t border-border py-16 sm:py-24 lg:py-28">
+        <section id="how" aria-labelledby="how-heading" className="scroll-mt-14 border-t border-border py-16 sm:py-24 lg:py-28">
           <div className={`${WRAP} ${SPLIT} lg:items-start`}>
             <h2 id="how-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl lg:col-span-6">
               How it works
             </h2>
             <ol className="space-y-6 lg:col-span-6">
               {STAGES.map((stage, i) => (
-                <li key={stage.name} className="grid grid-cols-[2.5rem_1fr] gap-x-2 border-t border-border pt-4">
+                <li key={stage.name} className="grid grid-cols-[2.5rem_1fr] gap-x-2 rounded-2xl border border-border-strong bg-surface-1 p-5 transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-primary/50">
                   <p className="font-mono text-lg text-muted-foreground">
                     <span className="sr-only">Stage </span>
                     {i + 1}
@@ -83,15 +75,15 @@ export default function Home() {
                 Paste a repository
               </a>
             </div>
-            <ul className="space-y-4 text-lg lg:col-span-6">
-              <li className="border-t border-border pt-4">Public repositories only. Private ones aren&apos;t supported yet.</li>
-              <li className="border-t border-border pt-4">TypeScript or JavaScript projects. Other languages are planned.</li>
-              <li className="border-t border-border pt-4">
+            <ul className="space-y-3 text-lg lg:col-span-6">
+              <li className="rounded-2xl border border-border-strong bg-surface-1 p-5">Public repositories only. Private ones aren&apos;t supported yet.</li>
+              <li className="rounded-2xl border border-border-strong bg-surface-1 p-5">TypeScript or JavaScript projects. Other languages are planned.</li>
+              <li className="rounded-2xl border border-border-strong bg-surface-1 p-5">
                 Up to 200 source files in <code className="font-mono text-[0.9em]">src/</code>,{" "}
                 <code className="font-mono text-[0.9em]">app/</code> or <code className="font-mono text-[0.9em]">lib/</code>. Monorepos
                 with <code className="font-mono text-[0.9em]">packages/*</code> aren&apos;t supported yet.
               </li>
-              <li className="border-t border-border pt-4">10 new tours a day per visitor. Tours that already exist open instantly.</li>
+              <li className="rounded-2xl border border-border-strong bg-surface-1 p-5">10 new tours a day per visitor. Tours that already exist open instantly.</li>
             </ul>
           </div>
         </section>

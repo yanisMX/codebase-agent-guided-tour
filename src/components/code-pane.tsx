@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import type { CodeLine } from "@/web/highlight";
 
 /**
@@ -26,7 +25,7 @@ export function CodePane({
   return (
     <div
       className={
-        "flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-[var(--code-bg)]" +
+        "flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border-strong bg-[var(--code-bg)]" +
         (compact ? "" : " lg:sticky lg:top-[calc(var(--header-h)+var(--stepper-h)+0.5rem)] lg:h-[calc(100dvh-var(--header-h)-var(--stepper-h)-1rem)]")
       }
     >
@@ -45,7 +44,7 @@ export function CodePane({
               <span key={i}>
                 <span className="line">
                   {line.map((token, j) => (
-                    <span key={j} className="tok" style={{ "--tok-light": token.light, "--tok-dark": token.dark } as CSSProperties}>
+                    <span key={j} style={token.color ? { color: token.color } : undefined}>
                       {token.text}
                     </span>
                   ))}

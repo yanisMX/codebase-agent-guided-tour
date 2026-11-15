@@ -159,9 +159,9 @@ for (const viewport of [
   { name: "390 px", width: 390, height: 844 },
   { name: "1440 px", width: 1440, height: 900 },
 ]) {
-  for (const scheme of ["light", "dark"] as const) {
-    test.describe(`axe at ${viewport.name}, ${scheme} (seam 2)`, () => {
-      test.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme: scheme });
+  {
+    test.describe(`axe at ${viewport.name} (seam 2)`, () => {
+      test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
       test("progress state has no violations", async ({ page }) => {
         await start(page, "fixtures/stalled");

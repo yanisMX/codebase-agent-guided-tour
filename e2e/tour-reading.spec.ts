@@ -202,9 +202,9 @@ for (const viewport of [
   { name: "390 px", width: 390, height: 844 },
   { name: "1440 px", width: 1440, height: 900 },
 ]) {
-  for (const scheme of ["light", "dark"] as const) {
-    test.describe(`${viewport.name}, ${scheme}`, () => {
-      test.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme: scheme });
+  {
+    test.describe(`${viewport.name}`, () => {
+      test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
       test("axe finds no violations on the overview, a step and the last step", async ({ page, request }) => {
         await openTour(page, request, "fixtures/reading");

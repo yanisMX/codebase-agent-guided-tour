@@ -26,7 +26,7 @@ const STATE_WORD = { pending: "pending", current: "in progress", done: "done" } 
 /** Replaces the form in place while an analysis runs. Stage changes are announced by the form's live region. */
 export function AnalysisProgress({ repo, stage, files, slow, waiting, headingRef, onCancel }: Props) {
   return (
-    <section aria-labelledby="progress-heading" className="space-y-4 rounded-lg border border-border p-4">
+    <section aria-labelledby="progress-heading" className="space-y-4 rounded-2xl border border-border-strong bg-surface-1 p-4">
       <h2 ref={headingRef} id="progress-heading" tabIndex={-1} className="text-xl font-semibold outline-none">
         Building your tour of {repo}
       </h2>
