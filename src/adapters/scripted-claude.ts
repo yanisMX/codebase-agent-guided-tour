@@ -100,6 +100,7 @@ export function e2eModel(): { haiku: Responder; sonnet: Responder } {
       // Scripted timing for the progress tests. The three parallel batches of `fixtures/slow` finish
       // 0.7 s apart, so the "n of N files" count grows; a stalled analysis holds its summaries for 20 s.
       if (req.user.includes("<repository>fixtures/stalled</repository>")) await sleep(20_000);
+      if (req.user.includes("<repository>fixtures/abandoned</repository>")) await sleep(4_000);
       if (req.user.includes("<repository>fixtures/slow</repository>")) {
         await sleep(700 * (1 + (slowCalls++ % 3)));
       }

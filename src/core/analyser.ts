@@ -6,16 +6,30 @@ import { COMPOSE_SYSTEM, SUMMARISE_SYSTEM, composeUser, summariseUser } from "@/
 import { analyseStructure } from "@/core/static-analysis";
 import { planBatches, summariseFiles } from "@/core/summaries";
 import { excerpt, githubFileUrl, GuidedTourSchema, tourKey, type GuidedTour } from "@/core/tour";
-import type { Analyser, AnalyserDeps, AnalysisOutcome, LogLine } from "@/core/types";
+import type { Analyser, AnalyserDeps, AnalysisOutcome, KeyValueStore, LogLine } from "@/core/types";
 
 const SHA = /^[0-9a-f]{40}$/;
+const lockKeyOf = (ref: { owner: string; repo: string; sha: string }) => `lock:v1:${ref.owner}/${ref.repo}@${ref.sha}`.toLowerCase();
+
+/** A stored record is re-validated on every read; one that fails the schema is treated as absent (T1). */
+async function readCachedTour(store: KeyValueStore, ref: { owner: string; repo: string; sha: string }): Promise<GuidedTour | null> {
+  const stored = await store.get(tourKey(ref));
+  if (stored === null) return null;
+  try {
+    const record = GuidedTourSchema.safeParse(JSON.parse(stored));
+    return record.success ? record.data : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Analysis core: URL validation, repository resolution, archive read, static analysis, summaries,
  * composition and the tour validator. Only a validated tour is stored or returned (T1). Cost
- * controls, limits and the cache lookup belong to tickets 05 to 07.
+ * controls are ticket 05, the cache and in-flight lock ticket 06, daily limits ticket 07 (T6 order, step by step below).
  */
 export function createAnalyser(deps: AnalyserDeps): Analyser {
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   return {
     async analyse({ repoUrl, requestId, onProgress }) {
       const started = deps.now().getTime();
@@ -42,110 +56,139 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       if (!commit.ok) return commit.error === "not_found" ? refuse({ reason: "not_found" }) : upstreamFailure();
       if (!SHA.test(commit.sha)) return upstreamFailure();
 
-      onProgress?.({ stage: "downloading" });
-      const archive = await deps.github.openArchive(metadata.owner, metadata.name, commit.sha);
-      if (!archive.ok) return archive.error === "not_found" ? refuse({ reason: "not_found" }) : upstreamFailure();
-
-      const read = await readArchive(archive, deps.config.limits);
-      if (!read.ok) {
-        if ("error" in read) return finish({ kind: "failed", requestId }, { reason: "unreadable_archive" });
-        return refuse(read.refusal);
-      }
-      if (read.listing.length < deps.config.limits.sourceFilesMin) return refuse({ reason: "too_few_files", count: read.listing.length }, { sourceFiles: read.listing.length, sourceBytes: read.sourceBytes });
-      onProgress?.({ stage: "reading_structure" });
-
-      const sources = read.listing.map((path) => ({ path, content: read.files.get(path) ?? "" }));
-      const structure = analyseStructure({ listing: read.listing, files: read.files, packageJson: read.packageJson });
-      const meter = createUsageMeter(deps.config.models);
-      const repoName = `${metadata.owner}/${metadata.name}`;
-      const counts = { sourceFiles: read.listing.length, sourceBytes: read.sourceBytes };
-      const remainingMs = () => started + deps.config.limits.analysisDeadlineMs - deps.now().getTime();
-
-      // Cost pre-check (T6): plan every request from the real prompts, assuming the longest summaries.
-      const worstSummaries = new Map(read.listing.map((path) => [path, "x".repeat(deps.config.limits.summaryChars)]));
-      const estimatedCostUsd =
-        planBatches(sources, deps.config.limits).reduce(
-          (sum, batch) => sum + estimateRequestCost(deps.config, "haiku", SUMMARISE_SYSTEM.length + summariseUser(repoName, batch).length),
-          0,
-        ) + estimateRequestCost(deps.config, "sonnet", COMPOSE_SYSTEM.length + composeUser({ repo: repoName, ...structure }, worstSummaries).length);
-      if (estimatedCostUsd > deps.config.limits.costPerAnalysisUsd) return refuse({ reason: "too_expensive" }, { ...counts, estimatedCostUsd });
-      const measuredNow = () => {
-        const totals = meter.totals();
-        return {
-          ...counts,
-          estimatedCostUsd,
-          inputTokens: totals.haiku.inputTokens + totals.sonnet.inputTokens,
-          outputTokens: totals.haiku.outputTokens + totals.sonnet.outputTokens,
-          haikuInputTokens: totals.haiku.inputTokens,
-          haikuOutputTokens: totals.haiku.outputTokens,
-          sonnetInputTokens: totals.sonnet.inputTokens,
-          sonnetOutputTokens: totals.sonnet.outputTokens,
-          costUsd: totals.costUsd,
-        };
-      };
-
-      const summaries = await summariseFiles({
-        repo: repoName,
-        files: sources,
-        claude: deps.claude,
-        config: deps.config,
-        meter,
-        remainingMs,
-        onProgress: (filesDone, filesTotal) => onProgress?.({ stage: "summarising", filesDone, filesTotal }),
-      });
-      if (remainingMs() <= 0) return finish({ kind: "failed", requestId }, { reason: "deadline", ...measuredNow() });
-
-      onProgress?.({ stage: "composing" });
-      const listing = new Set(read.listing);
-      const composition = await composeTour({
-        structure: { repo: repoName, ...structure },
-        summaries,
-        listing,
-        claude: deps.claude,
-        config: deps.config,
-        meter,
-        remainingMs,
-      });
-      const totals = meter.totals();
-      const measured = { ...measuredNow(), compositionAttempts: composition.attempts, pathsChecked: composition.pathsChecked, pathsValid: composition.pathsValid };
-      if (!composition.ok) return finish({ kind: "failed", requestId }, { reason: "invalid_tour", ...measured });
-
       const sha = commit.sha;
-      const tour: GuidedTour = {
-        version: 1,
-        repo: { owner: metadata.owner, name: metadata.name, sha, defaultBranch: metadata.defaultBranch },
-        generatedAt: deps.now().toISOString(),
-        overview: composition.output.overview,
-        steps: composition.output.steps.map((step) => ({
-          ...step,
-          githubUrl: githubFileUrl(metadata.owner, metadata.name, sha, step.path),
-          code: excerpt(read.files.get(step.path) ?? "", deps.config.limits.codeLinesPerStep),
-        })),
-        usage: {
-          haiku: totals.haiku,
-          sonnet: totals.sonnet,
-          compositionAttempts: composition.attempts,
-          costUsd: totals.costUsd,
-          durationMs: deps.now().getTime() - started,
-        },
+      const ref = { owner: metadata.owner, repo: metadata.name, sha };
+
+      // T6 step 3: cache lookup on owner/repo@sha. A hit counts against no limit and costs no download or model call.
+      const cachedTour = await readCachedTour(deps.store, ref);
+      if (cachedTour) return finish({ kind: "tour", tour: cachedTour, cached: true });
+
+      // T6 step 4 (ticket 07): peek the daily IP limit and the global cap here, refuse early.
+
+      // T6 step 5: in-flight lock. The first request owns it; the others wait for its tour (or for the lock to clear).
+      const lockKey = lockKeyOf(ref);
+      let waiting = false;
+      for (;;) {
+        if (await deps.store.setIfAbsent(lockKey, requestId, deps.config.ttl.lockSeconds)) break;
+        if (!waiting) {
+          waiting = true;
+          onProgress?.({ stage: "waiting" });
+        }
+        if (deps.now().getTime() - started >= deps.config.limits.analysisDeadlineMs) return finish({ kind: "failed", requestId }, { reason: "lock_wait_timeout" });
+        await sleep(deps.config.ttl.lockPollMs);
+        const landed = await readCachedTour(deps.store, ref);
+        if (landed) return finish({ kind: "tour", tour: landed, cached: true });
+      }
+      // T6 steps 6 to 9 (download, cost pre-check, consume slots, model calls) run only while the lock is held.
+      const analyseHeld = async (): Promise<AnalysisOutcome> => {
+        onProgress?.({ stage: "downloading" });
+        const archive = await deps.github.openArchive(metadata.owner, metadata.name, commit.sha);
+        if (!archive.ok) return archive.error === "not_found" ? refuse({ reason: "not_found" }) : upstreamFailure();
+
+        const read = await readArchive(archive, deps.config.limits);
+        if (!read.ok) {
+          if ("error" in read) return finish({ kind: "failed", requestId }, { reason: "unreadable_archive" });
+          return refuse(read.refusal);
+        }
+        if (read.listing.length < deps.config.limits.sourceFilesMin) return refuse({ reason: "too_few_files", count: read.listing.length }, { sourceFiles: read.listing.length, sourceBytes: read.sourceBytes });
+        onProgress?.({ stage: "reading_structure" });
+
+        const sources = read.listing.map((path) => ({ path, content: read.files.get(path) ?? "" }));
+        const structure = analyseStructure({ listing: read.listing, files: read.files, packageJson: read.packageJson });
+        const meter = createUsageMeter(deps.config.models);
+        const repoName = `${metadata.owner}/${metadata.name}`;
+        const counts = { sourceFiles: read.listing.length, sourceBytes: read.sourceBytes };
+        const remainingMs = () => started + deps.config.limits.analysisDeadlineMs - deps.now().getTime();
+
+        // Cost pre-check (T6): plan every request from the real prompts, assuming the longest summaries.
+        const worstSummaries = new Map(read.listing.map((path) => [path, "x".repeat(deps.config.limits.summaryChars)]));
+        const estimatedCostUsd =
+          planBatches(sources, deps.config.limits).reduce(
+            (sum, batch) => sum + estimateRequestCost(deps.config, "haiku", SUMMARISE_SYSTEM.length + summariseUser(repoName, batch).length),
+            0,
+          ) + estimateRequestCost(deps.config, "sonnet", COMPOSE_SYSTEM.length + composeUser({ repo: repoName, ...structure }, worstSummaries).length);
+        if (estimatedCostUsd > deps.config.limits.costPerAnalysisUsd) return refuse({ reason: "too_expensive" }, { ...counts, estimatedCostUsd });
+        const measuredNow = () => {
+          const totals = meter.totals();
+          return {
+            ...counts,
+            estimatedCostUsd,
+            inputTokens: totals.haiku.inputTokens + totals.sonnet.inputTokens,
+            outputTokens: totals.haiku.outputTokens + totals.sonnet.outputTokens,
+            haikuInputTokens: totals.haiku.inputTokens,
+            haikuOutputTokens: totals.haiku.outputTokens,
+            sonnetInputTokens: totals.sonnet.inputTokens,
+            sonnetOutputTokens: totals.sonnet.outputTokens,
+            costUsd: totals.costUsd,
+          };
+        };
+
+        const summaries = await summariseFiles({
+          repo: repoName,
+          files: sources,
+          claude: deps.claude,
+          config: deps.config,
+          meter,
+          remainingMs,
+          onProgress: (filesDone, filesTotal) => onProgress?.({ stage: "summarising", filesDone, filesTotal }),
+        });
+        if (remainingMs() <= 0) return finish({ kind: "failed", requestId }, { reason: "deadline", ...measuredNow() });
+
+        onProgress?.({ stage: "composing" });
+        const listing = new Set(read.listing);
+        const composition = await composeTour({
+          structure: { repo: repoName, ...structure },
+          summaries,
+          listing,
+          claude: deps.claude,
+          config: deps.config,
+          meter,
+          remainingMs,
+        });
+        const totals = meter.totals();
+        const measured = { ...measuredNow(), compositionAttempts: composition.attempts, pathsChecked: composition.pathsChecked, pathsValid: composition.pathsValid };
+        if (!composition.ok) return finish({ kind: "failed", requestId }, { reason: "invalid_tour", ...measured });
+
+        const tour: GuidedTour = {
+          version: 1,
+          repo: { owner: metadata.owner, name: metadata.name, sha, defaultBranch: metadata.defaultBranch },
+          generatedAt: deps.now().toISOString(),
+          overview: composition.output.overview,
+          steps: composition.output.steps.map((step) => ({
+            ...step,
+            githubUrl: githubFileUrl(metadata.owner, metadata.name, sha, step.path),
+            code: excerpt(read.files.get(step.path) ?? "", deps.config.limits.codeLinesPerStep),
+          })),
+          usage: {
+            haiku: totals.haiku,
+            sonnet: totals.sonnet,
+            compositionAttempts: composition.attempts,
+            costUsd: totals.costUsd,
+            durationMs: deps.now().getTime() - started,
+          },
+        };
+        // The record must satisfy the schema before it is stored: nothing else is ever cached.
+        if (!GuidedTourSchema.safeParse(tour).success) return finish({ kind: "failed", requestId }, { reason: "invalid_record", ...measured });
+        await deps.store.set(tourKey({ owner: metadata.owner, repo: metadata.name, sha }), JSON.stringify(tour), deps.config.ttl.tourSeconds);
+        return finish({ kind: "tour", tour, cached: false }, measured);
+
       };
-      // The record must satisfy the schema before it is stored: nothing else is ever cached.
-      if (!GuidedTourSchema.safeParse(tour).success) return finish({ kind: "failed", requestId }, { reason: "invalid_record", ...measured });
-      await deps.store.set(tourKey({ owner: metadata.owner, repo: metadata.name, sha }), JSON.stringify(tour), deps.config.ttl.tourSeconds);
-      return finish({ kind: "tour", tour, cached: false }, measured);
+      try {
+        // The owner may have finished between our lookup and our acquiring the lock.
+        const landed = await readCachedTour(deps.store, ref);
+        if (landed) return finish({ kind: "tour", tour: landed, cached: true });
+        return await analyseHeld();
+      } finally {
+        // Only our own lock; an expired one may belong to a later analysis.
+        if ((await deps.store.get(lockKey)) === requestId) await deps.store.del(lockKey);
+      }
+
     },
 
     async loadTour({ owner, repo, sha }) {
       const parsed = parseRepositoryUrl(`https://github.com/${owner}/${repo}`);
       if (!parsed.ok || !SHA.test(sha)) return null;
-      const stored = await deps.store.get(tourKey({ owner, repo, sha }));
-      if (stored === null) return null;
-      try {
-        const record = GuidedTourSchema.safeParse(JSON.parse(stored));
-        return record.success ? record.data : null;
-      } catch {
-        return null;
-      }
+      return readCachedTour(deps.store, { owner, repo, sha });
     },
   };
 }

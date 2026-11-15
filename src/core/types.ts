@@ -99,6 +99,8 @@ export type AnalyserDeps = {
   config: AnalysisConfig;
   now: () => Date;
   log: (line: LogLine) => void;
+  /** Pause between polls of a held in-flight lock. Defaults to a timer; tests pass one that advances their fake clock. */
+  sleep?: (ms: number) => Promise<void>;
 };
 
 export type Analyser = {

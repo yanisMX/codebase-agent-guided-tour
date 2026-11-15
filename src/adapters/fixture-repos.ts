@@ -19,6 +19,9 @@ export function e2eFixtureRepos(): Record<string, FixtureRepo> {
     // Scripted timing (see e2eModel): progress with a growing count, a stall, and a failure that heals.
     "fixtures/slow": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(60)]) },
     "fixtures/stalled": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(30)]) },
+    // Cache and in-flight sharing: one repository cached before the test, one analysed after the tab is gone.
+    "fixtures/cached": { archive: () => buildTarball(tourEntries()) },
+    "fixtures/abandoned": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(30)]) },
     "fixtures/flaky": { failAt: "getRepository", failTimes: 1, archive: () => buildTarball(tourEntries()) },
     "fixtures/github-down": { failAt: "getRepository" },
   };
