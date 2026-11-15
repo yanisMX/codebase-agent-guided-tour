@@ -1,0 +1,70 @@
+{
+  "note": "Reference tours written by hand from reading the code at the pinned SHAs (not copied from a model run). keyFiles: the files a newcomer must read to understand the library (unordered, used for recall). referenceOrder: a few anchors from keyFiles in the order a good tour visits them (used for order agreement). estimatedCostUsd: rounded up from the ticket 01 spike, used only for the up-front estimate.",
+  "repositories": [
+    {
+      "repo": "pmndrs/zustand",
+      "sha": "9fed2eb2f3af672da9f7bf694b996df3831fc207",
+      "estimatedCostUsd": 0.03,
+      "keyFiles": [
+        "src/index.ts",
+        "src/vanilla.ts",
+        "src/react.ts",
+        "src/middleware.ts",
+        "src/middleware/persist.ts",
+        "src/middleware/immer.ts"
+      ],
+      "referenceOrder": [
+        "src/index.ts",
+        "src/vanilla.ts",
+        "src/react.ts",
+        "src/middleware.ts",
+        "src/middleware/persist.ts"
+      ]
+    },
+    {
+      "repo": "mswjs/msw",
+      "sha": "13fe000cc36f6bcf5d60483874e1d2f5b6e9256d",
+      "estimatedCostUsd": 0.07,
+      "keyFiles": [
+        "src/core/index.ts",
+        "src/http/http.ts",
+        "src/http/http-handler.ts",
+        "src/core/handlers/request-handler.ts",
+        "src/core/experimental/define-network.ts",
+        "src/node/setup-server.ts",
+        "src/browser/setup-worker.ts"
+      ],
+      "referenceOrder": [
+        "src/core/index.ts",
+        "src/http/http.ts",
+        "src/http/http-handler.ts",
+        "src/core/handlers/request-handler.ts",
+        "src/core/experimental/define-network.ts",
+        "src/node/setup-server.ts"
+      ]
+    },
+    {
+      "repo": "honojs/hono",
+      "sha": "f6fbaf0299c48eea9e656e03e2ffe7ac755e8823",
+      "estimatedCostUsd": 0.13,
+      "keyFiles": [
+        "src/index.ts",
+        "src/hono.ts",
+        "src/hono-base.ts",
+        "src/compose.ts",
+        "src/context.ts",
+        "src/router.ts",
+        "src/router/smart-router/router.ts",
+        "src/request.ts"
+      ],
+      "referenceOrder": [
+        "src/index.ts",
+        "src/hono.ts",
+        "src/hono-base.ts",
+        "src/compose.ts",
+        "src/context.ts",
+        "src/router.ts"
+      ]
+    }
+  ]
+}

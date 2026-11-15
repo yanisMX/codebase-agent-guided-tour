@@ -38,6 +38,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "eval": "tsx eval/cli.ts",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:audit": "npm audit --omit=dev --audit-level=high",
     "check": "npm run typecheck && npm run lint && npm test && npm run check:audit && npm run check:secrets"
