@@ -35,6 +35,17 @@ describe("analyse: store failures (seam 1, architecture invariant: never throws)
     expect(JSON.stringify(logs[0])).not.toContain("secret-upstream-detail");
   });
 
+  it("keeps the measured usage in the store_error log line when the store fails after the model calls", async () => {
+    const { logs, outcome } = run(brokenStore("set"));
+    expect(await outcome).toEqual({ kind: "failed", requestId: "req-1" });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ outcome: "failed", reason: "store_error" });
+    expect(logs[0].costUsd).toBeGreaterThan(0);
+    expect(logs[0].inputTokens).toBeGreaterThan(0);
+    expect(logs[0].outputTokens).toBeGreaterThan(0);
+    expect(JSON.stringify(logs[0])).not.toContain("secret-upstream-detail");
+  });
+
   it("loadTour treats a failing store as no tour", async () => {
     const analyser = createAnalyser({ github: createFixtureGitHub({}), claude: createScriptedClaude(), store: brokenStore("get"), config, now: () => new Date(), log: () => {} });
     expect(await analyser.loadTour({ owner: "owner", repo: "repo", sha: "a".repeat(40) })).toBeNull();

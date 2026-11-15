@@ -48,7 +48,7 @@ export async function composeTour(args: {
   let attempts = 0;
   let pathsChecked = 0;
   let pathsValid = 0;
-  let lastError: "parse" | "upstream" | "invalid" = "invalid";
+  let cause: "upstream" | "invalid" = "invalid";
   while (attempts < config.models.compositionAttempts) {
     if (attempts > 0) {
       if (args.remainingMs() < config.models.retryGateMinRemainingMs) break;
@@ -67,19 +67,15 @@ export async function composeTour(args: {
     args.meter.addSonnet(result.usage);
     // The SDK has already retried an upstream failure: regenerating would only spend more.
     if (!result.ok && result.error === "upstream") {
-      lastError = "upstream";
+      cause = "upstream";
       break;
     }
-    if (!result.ok) {
-      lastError = "invalid";
-      continue;
-    }
-    lastError = "invalid";
+    if (!result.ok) continue;
     const cited = citedPaths(result.parsed);
     pathsChecked = cited.length;
     pathsValid = cited.filter((p) => args.listing.has(p)).length;
     const output = validateComposition(result.parsed, args.listing);
     if (output) return { ok: true, output, attempts, pathsChecked, pathsValid };
   }
-  return { ok: false, cause: lastError === "upstream" ? "upstream" : "invalid", attempts, pathsChecked, pathsValid };
+  return { ok: false, cause, attempts, pathsChecked, pathsValid };
 }
