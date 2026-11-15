@@ -1,6 +1,6 @@
 # 14: Landing Split hero (design v2)
 
-Status: in-progress
+Status: done
 Blocked by: 13
 Spec stories: 27, 22, 23
 
