@@ -24,15 +24,50 @@ async function readCachedTour(store: KeyValueStore, ref: { owner: string; repo: 
   }
 }
 
+class StoreFailure extends Error {}
+
+function guardStore(inner: KeyValueStore): KeyValueStore {
+  const guard = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
+    try {
+      return await call(...args);
+    } catch {
+      throw new StoreFailure("store");
+    }
+  };
+  return { get: guard(inner.get), set: guard(inner.set), setIfAbsent: guard(inner.setIfAbsent), incr: guard(inner.incr), del: guard(inner.del) };
+}
+
 /**
  * Analysis core: URL validation, repository resolution, archive read, static analysis, summaries,
  * composition and the tour validator. Only a validated tour is stored or returned (T1). Cost
  * controls are ticket 05, the cache and in-flight lock ticket 06, daily limits ticket 07 (T6 order, step by step below).
  */
 export function createAnalyser(deps: AnalyserDeps): Analyser {
+  // Every store call goes through this wrapper: a Redis error becomes a StoreFailure, logged as `store_error`
+  // (the error itself is dropped, it can carry upstream detail, T8) so `analyse` never throws for it.
+  const store = guardStore(deps.store);
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   return {
-    async analyse({ repoUrl, clientIp, requestId, onProgress }) {
+    async analyse(req) {
+      const started = deps.now().getTime();
+      try {
+        return await run(req);
+      } catch (error) {
+        if (!(error instanceof StoreFailure)) throw error;
+        deps.log({ requestId: req.requestId, outcome: "failed", reason: "store_error", durationMs: deps.now().getTime() - started });
+        return { kind: "failed", requestId: req.requestId };
+      }
+    },
+
+    async loadTour({ owner, repo, sha }) {
+      const parsed = parseRepositoryUrl(`https://github.com/${owner}/${repo}`);
+      if (!parsed.ok || !SHA.test(sha)) return null;
+      return readCachedTour(store, { owner, repo, sha });
+    },
+  };
+
+  async function run({ repoUrl, clientIp, requestId, onProgress }: Parameters<Analyser["analyse"]>[0]): Promise<AnalysisOutcome> {
+    {
       const started = deps.now().getTime();
       const finish = (outcome: AnalysisOutcome, extra: Partial<LogLine> = {}): AnalysisOutcome => {
         deps.log({ requestId, outcome: outcome.kind, ...extra, durationMs: deps.now().getTime() - started });
@@ -48,7 +83,7 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       const { owner, repo } = parsed;
 
       // T6 step 1 (ticket 07): burst limit per IP hash, before any GitHub call. Without the salt a client IP cannot be keyed safely: fail closed.
-      const limits = createLimitsGate({ store: deps.store, config: deps.config, now: deps.now, clientIp, onVercel: deps.onVercel, salt: deps.ipHashSalt });
+      const limits = createLimitsGate({ store: store, config: deps.config, now: deps.now, clientIp, onVercel: deps.onVercel, salt: deps.ipHashSalt });
       if (!limits) return finish({ kind: "failed", requestId }, { reason: "ip_hash_salt_missing" });
       const burstRefusal = await limits.burst();
       if (burstRefusal) return refuse(burstRefusal);
@@ -67,7 +102,7 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       const ref = { owner: metadata.owner, repo: metadata.name, sha };
 
       // T6 step 3: cache lookup on owner/repo@sha. A hit counts against no limit and costs no download or model call.
-      const cachedTour = await readCachedTour(deps.store, ref);
+      const cachedTour = await readCachedTour(store, ref);
       if (cachedTour) return finish({ kind: "tour", tour: cachedTour, cached: true });
 
       // T6 step 4 (ticket 07): peek the daily IP limit and the global cap, refuse early (nothing is consumed here).
@@ -78,14 +113,14 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
       const lockKey = lockKeyOf(ref);
       let waiting = false;
       for (;;) {
-        if (await deps.store.setIfAbsent(lockKey, requestId, deps.config.ttl.lockSeconds)) break;
+        if (await store.setIfAbsent(lockKey, requestId, deps.config.ttl.lockSeconds)) break;
         if (!waiting) {
           waiting = true;
           onProgress?.({ stage: "waiting" });
         }
         if (deps.now().getTime() - started >= deps.config.limits.analysisDeadlineMs) return finish({ kind: "failed", requestId }, { reason: "lock_wait_timeout" });
         await sleep(deps.config.ttl.lockPollMs);
-        const landed = await readCachedTour(deps.store, ref);
+        const landed = await readCachedTour(store, ref);
         if (landed) return finish({ kind: "tour", tour: landed, cached: true });
       }
       // T6 steps 6 to 9 (download, cost pre-check, consume slots, model calls) run only while the lock is held.
@@ -185,26 +220,24 @@ export function createAnalyser(deps: AnalyserDeps): Analyser {
         };
         // The record must satisfy the schema before it is stored: nothing else is ever cached.
         if (!GuidedTourSchema.safeParse(tour).success) return finish({ kind: "failed", requestId }, { reason: "invalid_record", ...measured });
-        await deps.store.set(tourKey({ owner: metadata.owner, repo: metadata.name, sha }), JSON.stringify(tour), deps.config.ttl.tourSeconds);
+        await store.set(tourKey({ owner: metadata.owner, repo: metadata.name, sha }), JSON.stringify(tour), deps.config.ttl.tourSeconds);
         return finish({ kind: "tour", tour, cached: false }, measured);
 
       };
       try {
         // The owner may have finished between our lookup and our acquiring the lock.
-        const landed = await readCachedTour(deps.store, ref);
+        const landed = await readCachedTour(store, ref);
         if (landed) return finish({ kind: "tour", tour: landed, cached: true });
         return await analyseHeld();
       } finally {
         // Only our own lock; an expired one may belong to a later analysis.
-        if ((await deps.store.get(lockKey)) === requestId) await deps.store.del(lockKey);
+        // A store error here is ignored: the lock expires by itself and the outcome is already decided.
+        try {
+          if ((await store.get(lockKey)) === requestId) await store.del(lockKey);
+        } catch {
+          /* lock TTL cleans up */
+        }
       }
-
-    },
-
-    async loadTour({ owner, repo, sha }) {
-      const parsed = parseRepositoryUrl(`https://github.com/${owner}/${repo}`);
-      if (!parsed.ok || !SHA.test(sha)) return null;
-      return readCachedTour(deps.store, { owner, repo, sha });
-    },
-  };
+    }
+  }
 }
