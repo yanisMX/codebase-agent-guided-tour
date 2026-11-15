@@ -5,57 +5,102 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RefusalAlert } from "@/components/refusal-alert";
-import { readTerminalLine } from "@/web/analysis-stream";
-
-const STAGE_LABELS: Record<string, string> = {
-  downloading: "Downloading the repository",
-  reading_structure: "Reading the structure",
-  summarising: "Summarising files",
-  composing: "Composing your tour",
-  waiting: "Another request is already building this tour",
-};
+import { AnalysisProgress, STAGES } from "@/components/analysis-progress";
+import { FailureAlert, RefusalAlert } from "@/components/refusal-alert";
+import { readTerminalLine, type StreamLine } from "@/web/analysis-stream";
 
 type Status =
   | { kind: "idle" }
-  | { kind: "checking"; stage?: string }
+  | { kind: "checking" }
+  | { kind: "analysing"; stage: number; files?: { done: number; total: number }; slow: boolean; waiting: boolean }
   | { kind: "refused"; reason: string; count?: unknown }
   | { kind: "failed"; requestId?: string }
   | { kind: "offline" };
 
+const SLOW_AFTER_MS = 60_000;
+
+/** Display only: the server has already validated the URL when the first stage arrives. */
+function repoName(url: string): string {
+  const match = /github\.com\/([^/\s]+)\/([^/\s?#]+)/i.exec(url);
+  return match ? `${match[1]}/${match[2].replace(/\.git$/i, "")}` : "this repository";
+}
+
 export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
   const [url, setUrl] = useState(initialUrl);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [announcement, setAnnouncement] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const alertRef = useRef<HTMLHeadingElement>(null);
+  const progressRef = useRef<HTMLHeadingElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const focusFieldRef = useRef(false);
 
   const checking = status.kind === "checking";
   const invalidUrl = status.kind === "refused" && status.reason === "invalid_url";
+  const lateStage = status.kind === "analysing" && status.stage >= 3;
 
   // Focus after the commit, so the field is no longer read-only and the alert exists.
   useEffect(() => {
-    if (status.kind === "refused" && status.reason === "invalid_url") inputRef.current?.focus();
+    if (status.kind === "analysing") progressRef.current?.focus();
+    else if (status.kind === "refused" && status.reason === "invalid_url") inputRef.current?.focus();
     else if (status.kind === "refused" || status.kind === "failed" || status.kind === "offline") alertRef.current?.focus();
-  }, [status]);
+    else if (status.kind === "idle" && focusFieldRef.current) inputRef.current?.focus();
+    focusFieldRef.current = false;
+    // Only a change of kind moves focus; stage updates must not pull it back to the heading.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status.kind, status.kind === "refused" ? status.reason : null]);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  // "Taking longer than usual" after 60 s in stage 3 or 4 (counted from entering stage 3).
+  useEffect(() => {
+    if (!lateStage) return;
+    const timer = setTimeout(() => setStatus((s) => (s.kind === "analysing" ? { ...s, slow: true } : s)), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [lateStage]);
+
+  async function submit(event?: React.FormEvent) {
+    event?.preventDefault();
     if (checking) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setStatus({ kind: "checking" });
+    setAnnouncement("");
+    let lastStage = 0;
+    const onLine = (line: StreamLine) => {
+      if (line.type !== "stage" || controller.signal.aborted) return;
+      const index = STAGES.findIndex((s) => s.key === line.stage);
+      if (index < 0) {
+        // `waiting`: another request is building this commit; keep the current stage.
+        setStatus((s) => (s.kind === "analysing" ? { ...s, waiting: true } : { kind: "analysing", stage: 0, slow: false, waiting: true }));
+        return;
+      }
+      const stage = index + 1;
+      const files =
+        typeof line.filesDone === "number" && typeof line.filesTotal === "number"
+          ? { done: line.filesDone, total: line.filesTotal }
+          : undefined;
+      setStatus((s) => ({ kind: "analysing", stage, files, slow: s.kind === "analysing" ? s.slow : false, waiting: false }));
+      // One polite announcement per stage change, never per file.
+      if (stage !== lastStage) {
+        lastStage = stage;
+        setAnnouncement(STAGES[index].label);
+      }
+    };
+
     let terminal;
     try {
       const response = await fetch("/api/analyses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
+        signal: controller.signal,
       });
-      terminal = response.ok
-        ? await readTerminalLine(response, (line) => line.type === "stage" && setStatus({ kind: "checking", stage: line.stage }))
-        : { type: "failed" as const, requestId: undefined };
+      terminal = response.ok ? await readTerminalLine(response, onLine) : { type: "failed" as const, requestId: undefined };
     } catch {
-      setStatus({ kind: "offline" });
+      if (!controller.signal.aborted) setStatus({ kind: "offline" });
       return;
     }
+    if (controller.signal.aborted) return;
 
     if (terminal?.type === "tour") {
       window.location.assign(terminal.href);
@@ -68,26 +113,50 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
     setStatus({ kind: "failed", requestId: terminal?.requestId });
   }
 
+  function cancel() {
+    abortRef.current?.abort();
+    focusFieldRef.current = true;
+    setAnnouncement("");
+    setStatus({ kind: "idle" });
+  }
+
+  const editUrl = () => inputRef.current?.focus();
+
+  const live = (
+    <p data-live-region role="status" aria-live="polite" className="sr-only">
+      {announcement}
+    </p>
+  );
+
+  if (status.kind === "analysing") {
+    return (
+      <div>
+        {live}
+        <AnalysisProgress
+          repo={repoName(url)}
+          stage={status.stage}
+          files={status.files}
+          slow={status.slow}
+          waiting={status.waiting}
+          headingRef={progressRef}
+          onCancel={cancel}
+        />
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={submit} noValidate aria-busy={checking} className="space-y-4">
-      {status.kind === "refused" && !invalidUrl && (
-        <RefusalAlert refusal={status} headingRef={alertRef} onEdit={() => inputRef.current?.focus()} />
-      )}
-      {checking && status.stage && (
-        <p role="status" className="text-muted-foreground">
-          {STAGE_LABELS[status.stage] ?? "Working"}...
-        </p>
-      )}
-      {status.kind === "failed" && (
-        <Alert headingRef={alertRef} heading="Something went wrong while building the tour">
-          That&apos;s on us, not your repository. Nothing was saved. Try again; if it keeps happening, try later.
-          {status.requestId && <span className="mt-1 block font-mono text-sm">Request id: {status.requestId}</span>}
-        </Alert>
-      )}
-      {status.kind === "offline" && (
-        <Alert headingRef={alertRef} heading="You seem to be offline">
-          Check your connection, then try again.
-        </Alert>
+      {live}
+      {status.kind === "refused" && !invalidUrl && <RefusalAlert refusal={status} headingRef={alertRef} onEdit={editUrl} />}
+      {(status.kind === "failed" || status.kind === "offline") && (
+        <FailureAlert
+          kind={status.kind}
+          requestId={status.kind === "failed" ? status.requestId : undefined}
+          headingRef={alertRef}
+          onRetry={() => submit()}
+          onEdit={editUrl}
+        />
       )}
 
       <div className="space-y-2">
@@ -125,27 +194,5 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
         {checking ? "Checking..." : "Show me the tour"}
       </Button>
     </form>
-  );
-}
-
-function Alert({
-  heading,
-  headingRef,
-  children,
-}: {
-  heading: string;
-  headingRef: React.Ref<HTMLHeadingElement>;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex gap-2 rounded-lg border border-destructive p-4 text-destructive">
-      <AlertCircle aria-hidden="true" className="mt-1 size-5 shrink-0" />
-      <div>
-        <h2 ref={headingRef} tabIndex={-1} role="alert" className="font-semibold outline-none">
-          {heading}
-        </h2>
-        <p>{children}</p>
-      </div>
-    </div>
   );
 }

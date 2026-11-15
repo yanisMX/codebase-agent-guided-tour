@@ -1,6 +1,6 @@
 # 05: Cost controls and usage recording
 
-Status: ready
+Status: done
 Blocked by: 04
 Spec stories: 29, 30, 33
 
@@ -19,3 +19,21 @@ Before any model call, the analysis core estimates the cost of the planned reque
 Seam 1 (analysis core with scripted Claude reporting usage, fake clock).
 
 ## Notes
+
+Branch: `ticket/05-cost-controls-and-usage-recording`, based on `main` (main merged in for the too_few_files scope addition).
+
+Verification: `npm run check` green (11 files, 154 Vitest tests, audit clean, secret grep clean); `npm run test:e2e` 36 Playwright tests green. In this worktree Next could not find `next` (the worktree has its own lockfile root), so e2e ran with a temporary, uncommitted `turbopack.root` in `next.config.ts` (restored afterwards). No real model calls made.
+
+Built: `estimateRequestCost` (cost.ts), pre-check in `analyser.ts` (after archive read, before any model call), deadline handling in `summaries.ts` and `composition.ts`, cost half of the retry gate, per-model tokens and `estimatedCostUsd` in the log line, `compositionOutputSchema(minSteps)` and `minStepsFor`, `too_few_files` refusal, copy in `src/components/refusal-alert.tsx`. Tests: `src/core/cost-controls.test.ts` (seam 1), `src/adapters/claude-client.test.ts` (SDK client built with `maxRetries: 2`, SDK mocked at the boundary).
+
+Decisions:
+- Estimate = per request `ceil((system + user chars) / 1.8) + 500` input tokens, plus `max_tokens` output, priced from config (Haiku higher price above 100k estimated input). Ticket 04 open question 3: yes, the estimate now counts the whole prompt (system, delimiters, paths) and adds `limits.requestOverheadTokens = 500` per request for the injected output schema. The Sonnet prompt is planned with every summary at the maximum 400 chars (worst case). Batch planning still counts file content only (80,000 cap), unchanged. Real was about 0.9 x the content-only estimate (spike, ticket 04), so the full-prompt estimate stays above real usage; the zustand run ($0.028 measured) is far under it. A 200-file, 1.5 MB repository estimates over $0.20 and is refused.
+- Retry gate: measured spend + estimate of a new composition (same formula, real prompt) must be <= $0.20, and >= 130 s remain.
+- Deadline: each call's `timeoutMs` is `min(configured, time left)`; no new summary batch starts after the deadline; after the summaries, `failed` (reason `deadline`, no composition); a valid tour finished after the deadline is still returned (the platform limit is 300 s; discarding it would waste the spend).
+- `too_few_files` (user decision): fewer than 3 source files (config `sourceFilesMin`), refused after the archive read, count in the refusal and log; 0 files stays `not_typescript`. Tour validator minimum is `min(5, source files)`; the stored-record schema floor is 3. The model schema sent to the API carries the same minimum.
+- Log line: `inputTokens`/`outputTokens` totals kept, plus `haiku*`/`sonnet*` tokens, `costUsd`, `estimatedCostUsd`, `compositionAttempts`, `durationMs`; a test asserts the exact key set.
+- UI touched only for the refusal copy: one added `case "too_few_files"` in `src/components/refusal-alert.tsx` (ticket 08 also edits that file; expect a trivial merge).
+
+Follow-ups:
+- Cache, limits and lock (tickets 06, 07) are still absent; the pre-check consumes no slot.
+- No real-model smoke run of the new estimate (not needed for the ACs).

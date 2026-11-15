@@ -28,7 +28,7 @@ I paste the URL of a public GitHub repository and get a **guided tour**: 5 to 10
 ### Reading the tour
 
 11. As a Contributor, I want an overview at the start of the tour (what the project does, its main parts, how many steps), so that I have a frame before diving in.
-12. As a Contributor, I want 5 to 10 tour steps ordered from the entry point to the core, so that I build my mental model progressively.
+12. As a Contributor, I want 5 to 10 tour steps (3 to 10 for a repository with fewer than 5 source files) ordered from the entry point to the core, so that I build my mental model progressively.
 13. As a Contributor, I want each tour step to name exactly one source file, so that I always know what I'm looking at.
 14. As a Contributor, I want each tour step to explain the file's role in the architecture, so that I understand where it fits.
 15. As a Contributor, I want each tour step to explain why it comes at this point of the tour, so that the order makes sense to me.
@@ -63,7 +63,7 @@ I paste the URL of a public GitHub repository and get a **guided tour**: 5 to 10
 
 ## Acceptance Criteria
 
-1. Pasting a valid public TS/JS repository URL that meets the limits produces a guided tour of 5 to 10 tour steps. (Stories 1, 12)
+1. Pasting a valid public TS/JS repository URL that meets the limits produces a guided tour of 5 to 10 tour steps, or of min(5, source file count) to 10 steps when the repository has fewer than 5 source files; a repository with fewer than 3 source files is refused with a distinct message and no model is called. (Stories 1, 12; user decision 2026-11-15)
 2. The URL forms of story 2 are accepted; any URL whose host is not `github.com`, or that has no owner/repo, is refused before any network call. (2, 3)
 3. Private or missing repositories, non-TS/JS repositories, repositories without `src/`, `app/` or `lib/`, and repositories above 200 source files in those folders are each refused with a distinct, human-readable message, and no model is called. (4, 5, 6, 7)
 4. Only source files under `src/`, `app/` and `lib/` are counted and analysed; dependencies, lockfiles, build output, generated files and test files (`*.test.*`, `*.spec.*`, `__tests__/`) are excluded. (6, 7)

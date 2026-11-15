@@ -115,6 +115,7 @@ Covered in Accessibility. Summary: the whole of Flow A and B is operable with Ta
 | Not TypeScript/JavaScript | "This isn't a TypeScript or JavaScript project" | "For now, tours only work for TypeScript and JavaScript repositories. Other languages are planned." | Edit URL |
 | No `src/`, `app/`, `lib/` | "We couldn't find the code" | "This repository has no `src/`, `app/` or `lib/` folder, and those are the only folders we read for now. Monorepos with `packages/*` aren't supported yet." | Edit URL |
 | Over 200 source files | "This repository is too large for now" | "It has {n} source files in `src/`, `app/` and `lib/`. Tours are limited to 200 so they stay accurate and free. Try a smaller repository." | Edit URL |
+| Fewer than 3 source files | "This repository is too small for a tour" | "It has {n} source files in `src/`, `app/` and `lib/`. A tour needs at least 3 to be useful. Try a larger repository." | Edit URL |
 | Over cost budget | "We can't analyse this one within our budget" | "Its files are too big to summarise within our per-tour cost limit. Try a smaller repository." | Edit URL |
 | Daily IP limit | "You've reached today's limit" | "Each visitor can generate 10 new tours a day. You can generate another at {local time} ({relative, e.g. in 3 hours}). Tours you've already opened still load instantly." | none (submit disabled until then; an already-cached repo still works, so submit stays enabled when the URL is cached; see note) |
 | Global daily cap | "We've reached today's capacity" | "This is a free service with a daily budget, and it's used up for today. Try again tomorrow, or open a tour that was already generated." | none |
@@ -251,7 +252,7 @@ Target: WCAG 2.2 AA. The `design:accessibility-review` skill (which audits again
   - Progress start: focus moves to the progress heading; on success, navigation lands focus on the tour `h1`.
 - **Screen readers (4.1.2, 4.1.3):**
   - A single polite `role="status"` region announces: "Downloading the repository", then each stage change ("Reading the structure"...), "Tour ready", "Step 3 of 8: src/lib/router.ts", "Link copied". Stage text is announced once per change, not repeated.
-  - Errors and refusals use `role="alert"` on the heading only once on mount (not on every re-render).
+  - Errors and refusals use `role="alert"` on the alert container (axe rejects it on a heading), with focus on the heading, only once on mount (not on every re-render).
   - Stage list is an `<ol>`; each item has hidden text for its state. Spinner is `aria-hidden`.
   - Stepper items are named "Step 3: src/lib/router.ts, visited". Line numbers are decorative (CSS counters), so code is read as the code. The code pane's accessible name gives the path.
   - External links announce "(opens in a new tab)".
@@ -410,6 +411,6 @@ Under `prefers-reduced-motion: reduce`: no fade, and the spinner is replaced by 
 
 - Focus order: skip link → header (home, repo, commit, Copy link) → stepper / "All steps" → step content → controls.
 - Landmarks: `banner`, `nav aria-label="Tour steps"`, `main`, `contentinfo`; one `h1` per page.
-- Announcements: one polite status region for stages, "Tour ready", step changes and "Link copied"; `role="alert"` only on refusal and failure headings, once.
+- Announcements: one polite status region for stages, "Tour ready", step changes and "Link copied"; `role="alert"` only on refusal and failure alert containers (focus on their heading), once.
 - Checks to automate in Playwright: axe on landing (idle, refusal, progress) and tour (overview, step, last step) in light and dark, at 390 and 1440 px; keyboard-only run of Flow A and B; contrast of Shiki tokens on a fixture file (switch to the high-contrast Shiki themes if any token fails).
 - Manual check before go-live: VoiceOver on Safari, one pass through both flows.

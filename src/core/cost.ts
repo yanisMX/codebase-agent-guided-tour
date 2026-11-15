@@ -20,6 +20,19 @@ export function sonnetRequestCost(models: AnalysisConfig["models"], usage: Claud
   return (usage.inputTokens * p.in + usage.outputTokens * p.out) / 1_000_000;
 }
 
+/**
+ * Planned (not measured) cost of one request: `ceil(chars / charsPerToken)` input tokens plus the
+ * fixed request overhead, and `max_tokens` output tokens (T6: the output is never assumed smaller).
+ * `chars` is the whole prompt (system plus user turn), so the delimiters and instructions are counted.
+ */
+export function estimateRequestCost(config: AnalysisConfig, model: "haiku" | "sonnet", promptChars: number): number {
+  const usage = {
+    inputTokens: estimateTokens(promptChars, config.limits.charsPerToken) + config.limits.requestOverheadTokens,
+    outputTokens: config.models[model].maxTokens,
+  };
+  return model === "haiku" ? haikuRequestCost(config.models, usage) : sonnetRequestCost(config.models, usage);
+}
+
 /** Measured token totals and cost of one analysis. */
 export function createUsageMeter(models: AnalysisConfig["models"]) {
   const haiku = { inputTokens: 0, outputTokens: 0 };

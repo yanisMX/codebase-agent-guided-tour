@@ -17,12 +17,16 @@ export const config = {
     redirectsOnDownload: 1,
     bytesPerSourceFile: 128 * 1024,
     sourceFiles: 200,
+    /** Fewer source files than this is refused (`too_few_files`). */
+    sourceFilesMin: 3,
     totalSourceBytes: 1.5 * 1024 * 1024,
     packageJsonBytes: 256 * 1024,
     filesPerHaikuBatch: 25,
     /** Token estimate for planning: `ceil(chars / charsPerToken)` (spike: chars / 3 under-estimated). */
     charsPerToken: 1.8,
     inputTokensPerHaikuBatch: 80_000,
+    /** Added to every planned request in the cost estimate: the output schema the API injects and message framing. */
+    requestOverheadTokens: 500,
     parallelHaikuCalls: 3,
     summaryChars: 400,
     tourStepsMin: 5,
