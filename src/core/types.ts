@@ -1,4 +1,8 @@
+import type { z } from "zod";
 import type { AnalysisConfig } from "@/config";
+import type { GuidedTour } from "@/core/tour";
+
+export type { GuidedTour };
 
 export type Refusal =
   | { reason: "invalid_url" }
@@ -10,12 +14,6 @@ export type Refusal =
   | { reason: "too_expensive" }
   | { reason: "rate_limited"; retryAt: string }
   | { reason: "at_capacity"; retryAt: string };
-
-/** Filled in by later tickets (data model in architecture.md). */
-export type GuidedTour = {
-  version: 1;
-  repo: { owner: string; name: string; sha: string; defaultBranch: string };
-};
 
 export type AnalysisOutcome =
   | { kind: "tour"; tour: GuidedTour; cached: boolean }
@@ -34,6 +32,13 @@ export type LogLine = {
   durationMs: number;
   sourceFiles?: number;
   sourceBytes?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
+  compositionAttempts?: number;
+  /** Tour validator: paths the model returned, and how many are exact members of the archive listing. */
+  pathsChecked?: number;
+  pathsValid?: number;
 };
 
 export type GitHubPort = {
@@ -52,17 +57,23 @@ export type GitHubPort = {
   ): Promise<{ ok: true; contentLength?: number; body: ReadableStream<Uint8Array> } | { ok: false; error: "not_found" | "upstream_error" }>;
 };
 
+export type ClaudeRequest = {
+  model: string;
+  /** Instructions only (T1). */
+  system: string;
+  /** Untrusted material only: every file and summary wrapped in a delimiter carrying its path. */
+  user: string;
+  schema: z.ZodType;
+  maxTokens: number;
+  timeoutMs: number;
+};
+
+export type ClaudeUsage = { inputTokens: number; outputTokens: number };
+
+/** There is deliberately no tools parameter (T1). A response that stops on `max_tokens` is `parse`. */
 export type ClaudePort = {
-  complete(req: {
-    model: string;
-    system: string;
-    user: string;
-    schema: unknown;
-    maxTokens: number;
-    timeoutMs: number;
-  }): Promise<
-    | { ok: true; parsed: unknown; usage: { inputTokens: number; outputTokens: number } }
-    | { ok: false; error: "parse" | "upstream"; usage?: { inputTokens: number; outputTokens: number } }
+  complete(req: ClaudeRequest): Promise<
+    { ok: true; parsed: unknown; usage: ClaudeUsage } | { ok: false; error: "parse" | "upstream"; usage?: ClaudeUsage }
   >;
 };
 

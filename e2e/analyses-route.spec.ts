@@ -18,15 +18,30 @@ test.describe("POST /api/analyses (seam 2, T8)", () => {
     expect(lines).toEqual([{ type: "refused", refusal: { reason: "invalid_url" } }]);
   });
 
-  test("streams the downloading and reading_structure stages, then exactly one terminal line", async ({ request }) => {
+  test("streams the four stages in order, then exactly one terminal line pointing at the tour", async ({ request }) => {
     const res = await request.post(url, { data: { url: "https://github.com/fixtures/valid" } });
     const lines = parseLines(await res.text());
     expect(lines.slice(0, 2)).toEqual([
       { type: "stage", stage: "downloading" },
       { type: "stage", stage: "reading_structure" },
     ]);
+    expect(lines.filter((l) => l.type === "stage").map((l) => l.stage)).toEqual([
+      "downloading",
+      "reading_structure",
+      "summarising",
+      "summarising",
+      "composing",
+    ]);
     expect(lines.filter((l) => ["tour", "refused", "failed"].includes(l.type))).toHaveLength(1);
-    expect(lines.at(-1)).toEqual({ type: "failed", requestId: expect.any(String) }); // until ticket 04
+    expect(lines.at(-1)).toEqual({ type: "tour", href: `/tour/fixtures/valid/${"0123456789abcdef0123456789abcdef01234567"}`, cached: false });
+  });
+
+  test("a tour the validator rejects ends in failed and is never shown", async ({ request }) => {
+    const res = await request.post(url, { data: { url: "https://github.com/fixtures/bad-model" } });
+    const lines = parseLines(await res.text());
+    expect(lines.at(-1)).toEqual({ type: "failed", requestId: expect.any(String) });
+    const page = await request.get("/tour/fixtures/bad-model/0123456789abcdef0123456789abcdef01234567");
+    expect(page.status()).toBe(404);
   });
 
   for (const [repo, refusal] of [

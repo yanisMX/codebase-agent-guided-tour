@@ -20,7 +20,9 @@ export const config = {
     totalSourceBytes: 1.5 * 1024 * 1024,
     packageJsonBytes: 256 * 1024,
     filesPerHaikuBatch: 25,
-    inputTokensPerHaikuBatch: 60_000,
+    /** Token estimate for planning: `ceil(chars / charsPerToken)` (spike: chars / 3 under-estimated). */
+    charsPerToken: 1.8,
+    inputTokensPerHaikuBatch: 80_000,
     parallelHaikuCalls: 3,
     summaryChars: 400,
     tourStepsMin: 5,
@@ -39,7 +41,7 @@ export const config = {
   models: {
     haiku: {
       id: "claude-haiku-5-5",
-      maxTokens: 3_000,
+      maxTokens: 4_000,
       timeoutMs: 45_000,
       usdPerMTok: { in: 0.1, out: 0.5, inAbove100k: 0.5, outAbove100k: 2.5 },
     },
