@@ -13,6 +13,8 @@ export type FixtureRepo = {
   sizeKb?: number;
   defaultBranch?: string;
   sha?: string;
+  /** Every commit resolution returns a new SHA, so repeated e2e runs of one repository never share a cache entry or a lock. */
+  freshShaPerResolve?: boolean;
   /** Tarball bytes (a `.tar.gz`). */
   archive?: () => Promise<Buffer> | Buffer;
   /** Overrides the length announced for the archive; `null` announces none. */
@@ -32,6 +34,7 @@ const DEFAULT_SHA = "0123456789abcdef0123456789abcdef01234567";
 export function createFixtureGitHub(repos: Record<string, FixtureRepo> = {}): FixtureGitHub {
   const calls: string[] = [];
   let served = 0;
+  let resolved = 0;
   const failures = new Map<string, number>();
   const fails = (key: string, r: FixtureRepo, at: NonNullable<FixtureRepo["failAt"]>) => {
     if (r.failAt !== at) return false;
@@ -63,6 +66,7 @@ export function createFixtureGitHub(repos: Record<string, FixtureRepo> = {}): Fi
       const r = find(owner, repo);
       if (!r) return { ok: false, error: "not_found" };
       if (fails(`${owner}/${repo}`, r, "resolveCommit")) return { ok: false, error: "upstream_error" };
+      if (r.freshShaPerResolve) return { ok: true, sha: (++resolved).toString(16).padStart(40, "0") };
       return { ok: true, sha: r.sha ?? DEFAULT_SHA };
     },
     async openArchive(owner, repo, sha) {

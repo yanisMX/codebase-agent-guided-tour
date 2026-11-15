@@ -17,8 +17,8 @@ export function e2eFixtureRepos(): Record<string, FixtureRepo> {
     "fixtures/too-many": { archive: () => buildTarball(manySourceFiles(201)) },
     "fixtures/too-big": { sizeKb: 300_000, archive: () => buildTarball(validEntries()) },
     // Scripted timing (see e2eModel): progress with a growing count, a stall, and a failure that heals.
-    "fixtures/slow": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(60)]) },
-    "fixtures/stalled": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(30)]) },
+    "fixtures/slow": { freshShaPerResolve: true, archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(60)]) },
+    "fixtures/stalled": { freshShaPerResolve: true, archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(30)]) },
     // Cache and in-flight sharing: one repository cached before the test, one analysed after the tab is gone.
     "fixtures/cached": { archive: () => buildTarball(tourEntries()) },
     "fixtures/abandoned": { archive: () => buildTarball([tourEntries()[0], ...manySourceFiles(30)]) },
