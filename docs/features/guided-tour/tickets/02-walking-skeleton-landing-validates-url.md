@@ -8,7 +8,7 @@ Spec stories: 1, 2, 3, 32
 The app exists and is deployed at a public URL. A Contributor opens the landing page, pastes a URL into the "GitHub repository URL" field and submits. The browser opens the streaming analysis request; the analysis core parses the URL and, for anything that is not a GitHub repository URL, the landing shows the "That doesn't look like a GitHub repository URL" refusal inline under the field, value kept, focus on the field. A valid URL reaches the core, which for now ends with a `failed` outcome (later tickets fill the pipeline). This ticket sets up the project skeleton every later ticket builds on: config module, composition root, analysis core interface with its outcome types, in-memory store, request proxy with security headers, the fixed error list, CI checks.
 
 ## Acceptance criteria
-- [ ] The app is deployed on Vercel at a public URL and the landing page loads there (AC 17, first deploy).
+- [x] The app is deployed on Vercel at a public URL and the landing page loads there (AC 17, first deploy).
 - [ ] Every accepted URL form of story 2 (`https://github.com/owner/repo`, with `.git`, trailing slash, `/tree/<branch>`, `www.github.com`) is parsed to the same owner and repo; the attack URLs of the T2 catalog (metadata IP, `github.com.evil.example`, credentials, port, `..`, non-https, missing owner or repo, over 300 chars) are refused as `invalid_url` (T2).
 - [ ] A refused URL causes no network call: seam 1 asserts the fixture GitHub adapter recorded zero calls (T2, AC 2).
 - [ ] The analysis route rejects a body over 2 KB and a body that is not `{ url: string }`, with the generic failure shape and a request id (T8).
@@ -44,3 +44,5 @@ Follow-ups:
 - Fixture adapters are statically imported by the composition root, so T9's "excluded from the production bundle" is not met yet (ticket 12 or the ticket adding the real fixtures: use dynamic import behind the flag).
 - Upstash store adapter, Haiku/Sonnet adapters, `tour` page and `loadTour` storage come with later tickets.
 - Pre-existing validator warning on `.claude/skills/prototype/UI.md` (over 100 lines, no Contents), not touched.
+
+- Deployed by the orchestrator on 2026-11-15: Vercel project `agent-baseline`, team `yanismxs-projects`, production URL https://agent-baseline.vercel.app (200, security headers present). AC "deployed at a public URL" met. First deploy ran without `.vercelignore`; `.vercelignore` added after (68b600e), redeploy pending owner approval.
