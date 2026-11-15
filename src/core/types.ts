@@ -27,7 +27,14 @@ export type ProgressEvent =
   | { stage: "summarising"; filesDone: number; filesTotal: number }
   | { stage: "waiting" };
 
-export type LogLine = { requestId: string; outcome: AnalysisOutcome["kind"]; reason?: string; durationMs: number };
+export type LogLine = {
+  requestId: string;
+  outcome: AnalysisOutcome["kind"];
+  reason?: string;
+  durationMs: number;
+  sourceFiles?: number;
+  sourceBytes?: number;
+};
 
 export type GitHubPort = {
   getRepository(

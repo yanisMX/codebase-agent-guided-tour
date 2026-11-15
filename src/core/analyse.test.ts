@@ -4,9 +4,10 @@ import { createAnalyser } from "@/core/analyser";
 import { createFixtureGitHub, createUnreachableClaude } from "@/adapters/fixture-github";
 import { createMemoryStore } from "@/adapters/memory-store";
 import type { LogLine } from "@/core/types";
+import { buildTarball, validEntries } from "../../test/fixtures/archives";
 
 function setup() {
-  const github = createFixtureGitHub();
+  const github = createFixtureGitHub({ "owner/repo": { archive: () => buildTarball(validEntries()) } });
   const store = createMemoryStore();
   const logs: LogLine[] = [];
   const analyser = createAnalyser({
@@ -65,7 +66,7 @@ describe("analyse: repository URL validation (seam 1)", () => {
     expect(outcome.kind).not.toBe("refused");
   });
 
-  it("ends with a failed outcome carrying only the request id for a valid URL, for now", async () => {
+  it("ends with a failed outcome carrying only the request id for a valid URL until the tour pipeline exists", async () => {
     const { analyse } = setup();
     expect(await analyse("https://github.com/owner/repo")).toEqual({ kind: "failed", requestId: "req-1" });
   });

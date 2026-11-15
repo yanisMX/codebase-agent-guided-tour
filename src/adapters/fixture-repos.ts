@@ -1,0 +1,18 @@
+import type { FixtureRepo } from "@/adapters/fixture-github";
+import { buildTarball, entry, manySourceFiles, validEntries } from "../../test/fixtures/archives";
+
+/**
+ * The repositories the fixture GitHub serves in e2e mode (GUIDED_TOUR_FAKES=1). Keys are lowercase
+ * `owner/repo`. Loaded only through a dynamic import, never in production (T9).
+ */
+export function e2eFixtureRepos(): Record<string, FixtureRepo> {
+  return {
+    "fixtures/valid": { archive: () => buildTarball(validEntries()) },
+    "fixtures/private": { private: true, archive: () => buildTarball(validEntries()) },
+    "fixtures/no-roots": { archive: () => buildTarball([entry("package.json", "{}"), entry("README.md")]) },
+    "fixtures/python": { archive: () => buildTarball([entry("src/main.py", "print(1)")]) },
+    "fixtures/too-many": { archive: () => buildTarball(manySourceFiles(201)) },
+    "fixtures/too-big": { sizeKb: 300_000, archive: () => buildTarball(validEntries()) },
+    "fixtures/github-down": { failAt: "getRepository" },
+  };
+}

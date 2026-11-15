@@ -1,9 +1,9 @@
 import "server-only";
 import { config } from "@/config";
 import { createAnalyser } from "@/core/analyser";
-import type { Analyser, GitHubPort } from "@/core/types";
+import type { Analyser, ClaudePort } from "@/core/types";
 import { createMemoryStore } from "@/adapters/memory-store";
-import { createFixtureGitHub, createUnreachableClaude } from "@/adapters/fixture-github";
+import { createGitHubAdapter } from "@/adapters/github";
 
 type Env = Record<string, string | undefined>;
 
@@ -14,39 +14,45 @@ export function assertFakesAllowed(env: Env): void {
   }
 }
 
+/** Until the real Claude adapter (ticket 05) exists no model is reachable. */
+const unreachableClaude: ClaudePort = {
+  async complete() {
+    return { ok: false, error: "upstream" };
+  },
+};
+
 /**
  * The only module that reads secrets (T5): ANTHROPIC_API_KEY, GITHUB_TOKEN, IP_HASH_SALT and the
- * Upstash variables. Ticket 02 builds the analyser with in-memory/unreachable adapters because the
- * real GitHub, Claude and Upstash adapters arrive with tickets 03, 04 and 06; each of those tickets
- * reads its variables here and nowhere else.
+ * Upstash variables. GITHUB_TOKEN is optional. The Claude and Upstash adapters arrive with later
+ * tickets; each reads its variables here and nowhere else.
+ *
+ * The fixture adapters are loaded with a dynamic import behind the flag, so they are not part of the
+ * production code path (T9).
  */
-function build(env: Env): Analyser {
+async function build(env: Env): Promise<Analyser> {
   assertFakesAllowed(env);
   const now = () => new Date();
-  const unavailableGitHub: GitHubPort = {
-    async getRepository() {
-      return { ok: false, error: "upstream_error" };
-    },
-    async resolveCommit() {
-      return { ok: false, error: "upstream_error" };
-    },
-    async openArchive() {
-      return { ok: false, error: "upstream_error" };
-    },
-  };
+  const log = (line: object) => console.log(JSON.stringify(line));
+  if (env.GUIDED_TOUR_FAKES === "1") {
+    const [{ createFixtureGitHub }, { e2eFixtureRepos }] = await Promise.all([
+      import("@/adapters/fixture-github"),
+      import("@/adapters/fixture-repos"),
+    ]);
+    return createAnalyser({ github: createFixtureGitHub(e2eFixtureRepos()), claude: unreachableClaude, store: createMemoryStore(now), config, now, log });
+  }
   return createAnalyser({
-    github: env.GUIDED_TOUR_FAKES === "1" ? createFixtureGitHub() : unavailableGitHub,
-    claude: createUnreachableClaude(),
+    github: createGitHubAdapter({ fetch, token: env.GITHUB_TOKEN || undefined, config }),
+    claude: unreachableClaude,
     store: createMemoryStore(now),
     config,
     now,
-    log: (line) => console.log(JSON.stringify(line)),
+    log,
   });
 }
 
-let instance: Analyser | undefined;
+let instance: Promise<Analyser> | undefined;
 
-export function getAnalyser(): Analyser {
+export function getAnalyser(): Promise<Analyser> {
   instance ??= build(process.env);
   return instance;
 }
