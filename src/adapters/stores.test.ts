@@ -43,7 +43,7 @@ describe("Upstash store (system boundary: the REST client)", () => {
   });
 
   it("setIfAbsent is true once, then false", async () => {
-    const { redis, calls } = fakeRedis();
+    const { redis } = fakeRedis();
     const store = createUpstashStore(redis);
     expect(await store.setIfAbsent("lock", "a", 300)).toBe(true);
     expect(await store.setIfAbsent("lock", "b", 300)).toBe(false);
