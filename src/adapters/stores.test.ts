@@ -87,4 +87,13 @@ describe("composition root store choice", () => {
     expect(seen).toEqual([["https://x.upstash.io", "tok"]]);
     expect(calls).toEqual([["set", "tour:v1:o/r@sha", { ex: 60 }]]);
   });
+
+  it("uses the KV_REST_API_* names set by the Vercel Marketplace integration", () => {
+    const seen: string[][] = [];
+    createStore({ KV_REST_API_URL: "https://kv.upstash.io", KV_REST_API_TOKEN: "kvtok" }, now, (url, token) => {
+      seen.push([url, token]);
+      return fakeRedis().redis;
+    });
+    expect(seen).toEqual([["https://kv.upstash.io", "kvtok"]]);
+  });
 });

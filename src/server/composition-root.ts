@@ -24,12 +24,13 @@ const unreachableClaude: ClaudePort = {
 };
 
 /**
- * Upstash Redis when both its variables are set; otherwise the in-memory store (local development,
+ * Upstash Redis when both its variables are set (UPSTASH_REDIS_REST_*, or the KV_REST_API_* names the
+ * Vercel Marketplace integration creates); otherwise the in-memory store (local development,
  * e2e mode, and production until the database is provisioned: tours then live per instance only).
  */
 export function createStore(env: Env, now: () => Date, makeClient: (url: string, token: string) => RedisLike = createUpstashClient): KeyValueStore {
-  const url = env.UPSTASH_REDIS_REST_URL;
-  const token = env.UPSTASH_REDIS_REST_TOKEN;
+  const url = env.UPSTASH_REDIS_REST_URL ?? env.KV_REST_API_URL;
+  const token = env.UPSTASH_REDIS_REST_TOKEN ?? env.KV_REST_API_TOKEN;
   return url && token ? createUpstashStore(makeClient(url, token)) : createMemoryStore(now);
 }
 
