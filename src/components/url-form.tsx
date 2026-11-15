@@ -1,16 +1,25 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RefusalAlert } from "@/components/refusal-alert";
 import { readTerminalLine } from "@/web/analysis-stream";
+
+const STAGE_LABELS: Record<string, string> = {
+  downloading: "Downloading the repository",
+  reading_structure: "Reading the structure",
+  summarising: "Summarising files",
+  composing: "Composing your tour",
+  waiting: "Another request is already building this tour",
+};
 
 type Status =
   | { kind: "idle" }
-  | { kind: "checking" }
-  | { kind: "refused"; reason: string }
+  | { kind: "checking"; stage?: string }
+  | { kind: "refused"; reason: string; count?: unknown }
   | { kind: "failed"; requestId?: string }
   | { kind: "offline" };
 
@@ -23,6 +32,12 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
   const checking = status.kind === "checking";
   const invalidUrl = status.kind === "refused" && status.reason === "invalid_url";
 
+  // Focus after the commit, so the field is no longer read-only and the alert exists.
+  useEffect(() => {
+    if (status.kind === "refused" && status.reason === "invalid_url") inputRef.current?.focus();
+    else if (status.kind === "refused" || status.kind === "failed" || status.kind === "offline") alertRef.current?.focus();
+  }, [status]);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (checking) return;
@@ -34,10 +49,11 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
       });
-      terminal = response.ok ? await readTerminalLine(response) : { type: "failed" as const, requestId: undefined };
+      terminal = response.ok
+        ? await readTerminalLine(response, (line) => line.type === "stage" && setStatus({ kind: "checking", stage: line.stage }))
+        : { type: "failed" as const, requestId: undefined };
     } catch {
       setStatus({ kind: "offline" });
-      queueMicrotask(() => alertRef.current?.focus());
       return;
     }
 
@@ -46,22 +62,21 @@ export function UrlForm({ initialUrl = "" }: { initialUrl?: string }) {
       return;
     }
     if (terminal?.type === "refused") {
-      setStatus({ kind: "refused", reason: terminal.refusal.reason });
-      // Wait for the re-render so the field is no longer read-only before focusing.
-      setTimeout(() => (terminal.refusal.reason === "invalid_url" ? inputRef.current : alertRef.current)?.focus(), 0);
+      setStatus({ kind: "refused", reason: terminal.refusal.reason, count: terminal.refusal.count });
       return;
     }
     setStatus({ kind: "failed", requestId: terminal?.requestId });
-    setTimeout(() => alertRef.current?.focus(), 0);
   }
 
   return (
     <form onSubmit={submit} noValidate aria-busy={checking} className="space-y-4">
       {status.kind === "refused" && !invalidUrl && (
-        // Placeholder for the refusals later tickets produce; copy comes with them.
-        <Alert headingRef={alertRef} heading="We can't analyse that repository">
-          Try another public repository.
-        </Alert>
+        <RefusalAlert refusal={status} headingRef={alertRef} onEdit={() => inputRef.current?.focus()} />
+      )}
+      {checking && status.stage && (
+        <p role="status" className="text-muted-foreground">
+          {STAGE_LABELS[status.stage] ?? "Working"}...
+        </p>
       )}
       {status.kind === "failed" && (
         <Alert headingRef={alertRef} heading="Something went wrong while building the tour">

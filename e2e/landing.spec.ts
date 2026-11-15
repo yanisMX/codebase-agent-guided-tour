@@ -22,12 +22,35 @@ test.describe("landing form (seam 2)", () => {
 
   test("a valid URL reaches the core and ends in the failure message with a request id", async ({ page }) => {
     await page.goto("/");
-    await page.getByLabel("GitHub repository URL").fill("https://github.com/owner/repo");
+    await page.getByLabel("GitHub repository URL").fill("https://github.com/fixtures/valid");
     await page.getByRole("button", { name: "Show me the tour" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Something went wrong while building the tour" })).toBeVisible();
     await expect(page.getByText(/Request id:/)).toBeVisible();
-    await expect(page.getByLabel("GitHub repository URL")).toHaveValue("https://github.com/owner/repo");
+    await expect(page.getByLabel("GitHub repository URL")).toHaveValue("https://github.com/fixtures/valid");
   });
+
+  for (const [repo, heading, body] of [
+    ["fixtures/private", "We can't see that repository", /private, or it doesn't exist/],
+    ["fixtures/missing", "We can't see that repository", /private, or it doesn't exist/],
+    ["fixtures/python", "This isn't a TypeScript or JavaScript project", /Other languages are planned/],
+    ["fixtures/no-roots", "We couldn't find the code", /no src\/, app\/ or lib\/ folder/],
+    ["fixtures/too-many", "This repository is too large for now", /It has 201 source files/],
+    ["fixtures/too-big", "This repository is too large for now", /bigger than we can read/],
+  ] as const) {
+    test(`${repo} shows its own refusal, keeps the URL and focuses the alert heading`, async ({ page }) => {
+      await page.goto("/");
+      const field = page.getByLabel("GitHub repository URL");
+      await field.fill(`https://github.com/${repo}`);
+      await page.getByRole("button", { name: "Show me the tour" }).click();
+      const alert = page.getByRole("alert").filter({ hasText: heading });
+      await expect(alert).toBeVisible();
+      await expect(alert).toBeFocused();
+      await expect(alert.locator("..")).toContainText(body);
+      await expect(field).toHaveValue(`https://github.com/${repo}`);
+      await page.getByRole("button", { name: "Edit URL" }).click();
+      await expect(field).toBeFocused();
+    });
+  }
 });
 
 test.describe("security headers (seam 2, T8)", () => {

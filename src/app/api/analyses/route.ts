@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   const run = (async () => {
     let outcome: AnalysisOutcome;
     try {
-      outcome = await getAnalyser().analyse({
+      outcome = await (await getAnalyser()).analyse({
         repoUrl: body.data.url,
         clientIp: request.headers.get("x-vercel-forwarded-for"),
         requestId,

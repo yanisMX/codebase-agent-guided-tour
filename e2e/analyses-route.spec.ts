@@ -18,12 +18,34 @@ test.describe("POST /api/analyses (seam 2, T8)", () => {
     expect(lines).toEqual([{ type: "refused", refusal: { reason: "invalid_url" } }]);
   });
 
-  test("streams exactly one failed line (request id only) for a valid URL, for now", async ({ request }) => {
-    const res = await request.post(url, { data: { url: "https://github.com/owner/repo" } });
+  test("streams the downloading and reading_structure stages, then exactly one terminal line", async ({ request }) => {
+    const res = await request.post(url, { data: { url: "https://github.com/fixtures/valid" } });
     const lines = parseLines(await res.text());
-    const terminals = lines.filter((l) => ["tour", "refused", "failed"].includes(l.type));
-    expect(terminals).toHaveLength(1);
-    expect(lines.at(-1)).toEqual({ type: "failed", requestId: expect.any(String) });
+    expect(lines.slice(0, 2)).toEqual([
+      { type: "stage", stage: "downloading" },
+      { type: "stage", stage: "reading_structure" },
+    ]);
+    expect(lines.filter((l) => ["tour", "refused", "failed"].includes(l.type))).toHaveLength(1);
+    expect(lines.at(-1)).toEqual({ type: "failed", requestId: expect.any(String) }); // until ticket 04
+  });
+
+  for (const [repo, refusal] of [
+    ["fixtures/private", { reason: "not_found" }],
+    ["fixtures/missing", { reason: "not_found" }],
+    ["fixtures/no-roots", { reason: "no_source_roots" }],
+    ["fixtures/python", { reason: "not_typescript" }],
+    ["fixtures/too-many", { reason: "too_many_files", count: 201 }],
+    ["fixtures/too-big", { reason: "too_large" }],
+  ] as const) {
+    test(`refuses ${repo} as ${refusal.reason}`, async ({ request }) => {
+      const res = await request.post(url, { data: { url: `https://github.com/${repo}` } });
+      expect(parseLines(await res.text()).at(-1)).toEqual({ type: "refused", refusal });
+    });
+  }
+
+  test("an upstream GitHub failure ends in failed with a request id and no upstream detail", async ({ request }) => {
+    const res = await request.post(url, { data: { url: "https://github.com/fixtures/github-down" } });
+    expect(parseLines(await res.text())).toEqual([{ type: "failed", requestId: expect.any(String) }]);
   });
 
   test("refuses an over-300-character URL as invalid_url", async ({ request }) => {

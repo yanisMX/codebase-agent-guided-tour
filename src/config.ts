@@ -57,4 +57,7 @@ export const config = {
   route: { maxDurationSeconds: 300 },
 } as const;
 
-export type AnalysisConfig = typeof config;
+type Widen<T> = { -readonly [K in keyof T]: T[K] extends number ? number : T[K] extends string ? string : Widen<T[K]> };
+
+/** The config's shape with plain `number` and `string` leaves, so tests can inject smaller limits. */
+export type AnalysisConfig = Widen<typeof config>;
