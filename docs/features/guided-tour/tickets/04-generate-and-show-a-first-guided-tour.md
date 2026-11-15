@@ -1,6 +1,6 @@
 # 04: Generate and show a first guided tour
 
-Status: in-progress
+Status: done
 Blocked by: 01, 03
 Spec stories: 1, 11, 12, 13, 14, 15, 22, 23
 
