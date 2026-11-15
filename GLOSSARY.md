@@ -9,7 +9,7 @@ A junior developer who wants to make a first contribution to an open-source repo
 _Avoid_: user, newcomer, learner
 
 **Guided tour**:
-An ordered reading path of 5 to 10 tour steps through one repository, from its entry point to its core, generated for a Contributor.
+An ordered reading path of 5 to 10 tour steps (at least 3 for a repository with fewer than 5 source files) through one repository, from its entry point to its core, generated for a Contributor.
 _Avoid_: walkthrough, map, summary
 
 **Tour step**:

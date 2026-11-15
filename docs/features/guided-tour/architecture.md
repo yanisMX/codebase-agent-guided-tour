@@ -144,6 +144,7 @@ type Refusal =
   | { reason: "not_typescript" }
   | { reason: "no_source_roots" }
   | { reason: "too_many_files"; count: number }
+  | { reason: "too_few_files"; count: number }   // fewer than 3 source files, before any model call
   | { reason: "too_large" }                      // archive or total source bytes over a limit
   | { reason: "too_expensive" }
   | { reason: "rate_limited"; retryAt: string }  // ISO time, next UTC midnight
@@ -178,7 +179,7 @@ Internal parts (internal seams, tested only through `analyse`/`loadTour` unless 
 - **Static analysis** (no AI): file tree; import graph (relative specifiers resolved against the listing with the usual extension and `index` resolution; bare specifiers kept as external package names); `package.json` fields `name`, `description`, `main`, `module`, `exports`, `bin`, `scripts`; candidate entry points ranked: `package.json` targets mapped back to sources (`dist/x.js` → `src/x.ts` when present), then conventions (`src/index.*`, `src/main.*`, `src/cli.*`, `app/layout.*`, `app/page.*`, `lib/index.*`), then files with no importers.
 - **Cost estimator**: the planned requests → estimated USD, using `ceil(chars / 1.8)` tokens (spike: `chars / 3` under-estimated by up to 50 %) and the prices in config (formula under T6).
 - **Summaries stage**: groups source files into batches (≤ 25 files and ≤ 80,000 estimated input tokens per batch; with the `chars / 1.8` estimator the spike's worst batch measured about 0.9 × its estimate, so every Haiku request stays below Haiku's 100,000-token higher-price threshold), runs 3 batches at a time, one Haiku call each. A response that stops on `max_tokens` is a parse failure: that batch's files get empty summaries, no retry. Output schema: list of `{path, summary}`; each summary is truncated to 400 chars; a path not in the batch is dropped; a file with no summary gets an empty one. Haiku output is untrusted data: it only ever feeds the composition prompt as delimited data, never the page.
-- **Composition stage**: one Sonnet call with the static analysis and the summaries, structured output (schema in Data model), then the **tour validator**: 5 to 10 steps; each `path` is an exact member of the archive listing (set membership); paths unique; lengths within the caps. Invalid → one regeneration if the retry gate passes (measured spend so far + composition estimate ≤ $0.20, and ≥ 130 s left before the deadline), else `failed`.
+- **Composition stage**: one Sonnet call with the static analysis and the summaries, structured output (schema in Data model), then the **tour validator**: 5 to 10 steps (minimum `min(5, source files)` below 5 source files); each `path` is an exact member of the archive listing (set membership); paths unique; lengths within the caps. Invalid → one regeneration if the retry gate passes (measured spend so far + composition estimate ≤ $0.20, and ≥ 130 s left before the deadline), else `failed`.
 - **Limits and cache gate**: owns the Redis key layout (Data model), the burst limit, the daily per-IP limit, the global daily cap, the cache and the in-flight lock.
 
 ### Ports and adapters
@@ -327,7 +328,7 @@ No server actions, no other route handlers.
 | Timeout per Haiku call / Sonnet call | 45 s / 150 s | Claude adapter |
 | Composition attempts | 2 (1 retry, only through the retry gate) | Composition stage |
 | Cost per analysis (estimate and measured) | $0.20 | Cost estimator, retry gate |
-| Tour steps | 5 to 10 | Tour validator |
+| Tour steps | 5 to 10; min(5, source files) to 10 below 5 source files; fewer than 3 source files → `too_few_files` | Tour validator |
 | `label` / `role` / `why` | 60 / 280 / 400 chars | Tour validator |
 | Overview summary / parts | 600 chars / 2 to 6 parts | Tour validator |
 | Code lines kept per step | 500 | Composition stage (when building the record) |
