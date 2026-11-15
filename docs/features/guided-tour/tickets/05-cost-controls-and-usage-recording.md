@@ -1,6 +1,6 @@
 # 05: Cost controls and usage recording
 
-Status: in-progress
+Status: done
 Blocked by: 04
 Spec stories: 29, 30, 33
 
