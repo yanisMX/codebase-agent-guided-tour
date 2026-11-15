@@ -1,6 +1,6 @@
 # 02: Walking skeleton: deployed landing page that validates a repository URL
 
-Status: ready
+Status: done
 Blocked by: None
 Spec stories: 1, 2, 3, 32
 
@@ -23,3 +23,24 @@ The app exists and is deployed at a public URL. A Contributor opens the landing 
 Seam 1 (analysis core `analyse`, with fixture GitHub and in-memory store) for URL parsing; seam 2 (browser) for the landing form and headers. The URL parser also has its own table test (allowed in architecture.md).
 
 ## Notes
+
+Branch: `ticket/02-walking-skeleton-landing-validates-url` (commit "02: Walking skeleton ..."), based on the integration branch.
+
+Verification: `npm run check` (typecheck, lint, Vitest 50 tests, `npm audit --omit=dev --audit-level=high`, secret grep) green; `npm run test:e2e` (Playwright, production build on port 3100) 15 tests green.
+
+Open AC: "deployed on Vercel at a public URL" is NOT done. `vercel whoami` works but the account has two teams (`yanismx-s-team`, `yanismxs-projects`) and the CLI refuses to pick one non-interactively; choosing a team is the owner's decision. Everything is deploy-ready: no `vercel.json` needed, no env var required (see `.env.example`). Run `vercel deploy --yes --scope <team>` from the repo root.
+
+Decisions:
+- Landing sends every URL to the server (single source of truth for validation); no client-side check. Refusal `invalid_url` shows inline under the field (aria-describedby, aria-invalid, focus on field, value kept). Other refusals show a placeholder alert until their tickets add copy.
+- Seam 1 cannot observe owner/repo of a valid URL (outcome is `failed`), so owner/repo equality is asserted in the URL parser table test; via `analyse` valid forms are asserted "not refused", attacks "refused + zero GitHub calls".
+- The route does not Zod-limit URL length: the core refuses over 300 chars as `invalid_url`, as the AC requires. Invalid body/oversize gives `{type:"failed", requestId}` with status 400/413.
+- `maxDuration = 300` is a literal in the route (Next reads segment config statically); it mirrors `config.route.maxDurationSeconds`.
+- Zod is not imported client-side: Zod 4 probes `Function("")`, which the production CSP reports as a violation. The client uses a hand-written line guard. Playwright found this.
+- `next-themes` not installed: dark mode follows `prefers-color-scheme` via CSS tokens (no toggle, no inline script needing a nonce). System font stack instead of Geist (no extra dependency; design allows it). shadcn components Button, Input, Label hand-written in shadcn style plus `components.json`.
+- Layout calls `await connection()` so pages render dynamically and get the per-request nonce.
+- Composition root uses in-memory store and an always-failing GitHub adapter (fixtures when `GUIDED_TOUR_FAKES=1`); real adapters arrive with tickets 03, 04 and 06.
+
+Follow-ups:
+- Fixture adapters are statically imported by the composition root, so T9's "excluded from the production bundle" is not met yet (ticket 12 or the ticket adding the real fixtures: use dynamic import behind the flag).
+- Upstash store adapter, Haiku/Sonnet adapters, `tour` page and `loadTour` storage come with later tickets.
+- Pre-existing validator warning on `.claude/skills/prototype/UI.md` (over 100 lines, no Contents), not touched.

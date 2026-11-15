@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+/* Tokens from design.md (Handoff, "Design tokens used"). */
+:root {
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --muted-foreground: #525252;
+  --primary: #4338ca;
+  --primary-foreground: #ffffff;
+  --border: #e5e5e5;
+  --input: #737373;
+  --ring: #4338ca;
+  --destructive: #b91c1c;
+  --code-bg: #f6f8fa;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #fafafa;
+    --muted-foreground: #a3a3a3;
+    --primary: #a5b4fc;
+    --primary-foreground: #0a0a0a;
+    --border: #262626;
+    --input: #8a8a8a;
+    --ring: #a5b4fc;
+    --destructive: #fca5a5;
+    --code-bg: #0d1117;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-code-bg: var(--code-bg);
+  --radius-lg: var(--radius);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+}

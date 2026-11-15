@@ -1,0 +1,60 @@
+/**
+ * The one place for every limit, model setting, price and timeout (T6).
+ * Nothing else hard-codes a number from the architecture's Limits table.
+ */
+export const config = {
+  limits: {
+    requestBodyBytes: 2 * 1024,
+    urlChars: 300,
+    burstPerIpPer10Min: 30,
+    analysesPerIpPerDay: 10,
+    globalAnalysesPerDay: 10,
+    repoSizeKb: 250_000,
+    archiveCompressedBytes: 25 * 1024 * 1024,
+    archiveUncompressedBytes: 100 * 1024 * 1024,
+    archiveEntries: 20_000,
+    downloadParseMs: 20_000,
+    redirectsOnDownload: 1,
+    bytesPerSourceFile: 128 * 1024,
+    sourceFiles: 200,
+    totalSourceBytes: 1.5 * 1024 * 1024,
+    packageJsonBytes: 256 * 1024,
+    filesPerHaikuBatch: 25,
+    inputTokensPerHaikuBatch: 60_000,
+    parallelHaikuCalls: 3,
+    summaryChars: 400,
+    tourStepsMin: 5,
+    tourStepsMax: 10,
+    labelChars: 60,
+    roleChars: 280,
+    whyChars: 400,
+    overviewSummaryChars: 600,
+    overviewPartsMin: 2,
+    overviewPartsMax: 6,
+    codeLinesPerStep: 500,
+    costPerAnalysisUsd: 0.2,
+    analysisDeadlineMs: 280_000,
+    githubMetadataTimeoutMs: 10_000,
+  },
+  models: {
+    haiku: {
+      id: "claude-haiku-5-5",
+      maxTokens: 3_000,
+      timeoutMs: 45_000,
+      usdPerMTok: { in: 0.1, out: 0.5, inAbove100k: 0.5, outAbove100k: 2.5 },
+    },
+    sonnet: { id: "claude-sonnet-5-5", maxTokens: 4_096, timeoutMs: 150_000, usdPerMTok: { in: 2, out: 10 } },
+    sdkMaxRetries: 2,
+    compositionAttempts: 2,
+    retryGateMinRemainingMs: 130_000,
+  },
+  ttl: {
+    tourSeconds: 30 * 24 * 3600,
+    lockSeconds: 300,
+    lockPollMs: 3_000,
+    burstSeconds: 600,
+  },
+  route: { maxDurationSeconds: 300 },
+} as const;
+
+export type AnalysisConfig = typeof config;
