@@ -23,15 +23,22 @@ const overview = z.object({
 });
 
 /** What the composition model returns, before the server adds `githubUrl` and `code`. */
-export const CompositionOutputSchema = z.object({
-  overview,
-  steps: z
-    .array(z.object(stepText))
-    .min(L.tourStepsMin)
-    .max(L.tourStepsMax)
-    .refine((steps) => new Set(steps.map((s) => s.path)).size === steps.length, { message: "duplicate paths" }),
-});
-export type CompositionOutput = z.infer<typeof CompositionOutputSchema>;
+export function compositionOutputSchema(minSteps: number = L.tourStepsMin) {
+  return z.object({
+    overview,
+    steps: z
+      .array(z.object(stepText))
+      .min(minSteps)
+      .max(L.tourStepsMax)
+      .refine((steps) => new Set(steps.map((s) => s.path)).size === steps.length, { message: "duplicate paths" }),
+  });
+}
+export type CompositionOutput = z.infer<ReturnType<typeof compositionOutputSchema>>;
+
+/** Steps required of a repository: 5, or all its source files when it has fewer than 5 (never below the refusal floor). */
+export function minStepsFor(sourceFiles: number): number {
+  return Math.min(L.tourStepsMin, sourceFiles);
+}
 
 /** What the summaries model returns for one batch. */
 export const SummariesOutputSchema = z.object({
@@ -58,7 +65,7 @@ export const GuidedTourSchema = z.object({
         code: z.object({ text: z.string(), totalLines: z.number().int().min(0), truncated: z.boolean() }),
       }),
     )
-    .min(L.tourStepsMin)
+    .min(L.sourceFilesMin)
     .max(L.tourStepsMax),
   usage: z.object({
     haiku: tokens,

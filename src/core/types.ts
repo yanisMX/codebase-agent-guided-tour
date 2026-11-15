@@ -10,6 +10,7 @@ export type Refusal =
   | { reason: "not_typescript" }
   | { reason: "no_source_roots" }
   | { reason: "too_many_files"; count: number }
+  | { reason: "too_few_files"; count: number }
   | { reason: "too_large" }
   | { reason: "too_expensive" }
   | { reason: "rate_limited"; retryAt: string }
@@ -35,6 +36,12 @@ export type LogLine = {
   inputTokens?: number;
   outputTokens?: number;
   costUsd?: number;
+  /** Planned cost from the pre-check, before any model call. */
+  estimatedCostUsd?: number;
+  haikuInputTokens?: number;
+  haikuOutputTokens?: number;
+  sonnetInputTokens?: number;
+  sonnetOutputTokens?: number;
   compositionAttempts?: number;
   /** Tour validator: paths the model returned, and how many are exact members of the archive listing. */
   pathsChecked?: number;

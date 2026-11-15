@@ -37,6 +37,8 @@ export async function summariseFiles(args: {
   config: AnalysisConfig;
   meter: UsageMeter;
   onProgress: (filesDone: number, filesTotal: number) => void;
+  /** Milliseconds left before the analysis deadline. */
+  remainingMs: () => number;
 }): Promise<Map<string, string>> {
   const { files, claude, config, meter } = args;
   const summaries = new Map<string, string>(files.map((f) => [f.path, ""]));
@@ -51,7 +53,7 @@ export async function summariseFiles(args: {
       user: summariseUser(args.repo, batch),
       schema: SummariesOutputSchema,
       maxTokens: config.models.haiku.maxTokens,
-      timeoutMs: config.models.haiku.timeoutMs,
+      timeoutMs: Math.max(1, Math.min(config.models.haiku.timeoutMs, args.remainingMs())),
     });
     meter.addHaiku(result.usage);
     // A failed or truncated batch leaves its files with empty summaries; no retry.
@@ -70,7 +72,7 @@ export async function summariseFiles(args: {
 
   let next = 0;
   const worker = async () => {
-    while (next < batches.length) await runBatch(batches[next++]);
+    while (next < batches.length && args.remainingMs() > 0) await runBatch(batches[next++]);
   };
   await Promise.all(Array.from({ length: Math.min(config.limits.parallelHaikuCalls, batches.length) }, worker));
   return summaries;
