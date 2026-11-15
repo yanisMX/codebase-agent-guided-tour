@@ -1,6 +1,6 @@
 # 12: Go live: production configuration and security checklist
 
-Status: in-progress
+Status: done
 Blocked by: 05, 06, 07, 09, 10
 Spec stories: 32, 29, 31
 
@@ -8,15 +8,15 @@ Spec stories: 32, 29, 31
 The production deployment is configured and checked so the PoC can be shared publicly: real secrets in Vercel environment settings, the Upstash integration connected, the GitHub token scoped, the Anthropic workspace spend limit set, the eval reference repositories pre-analysed so the landing's example opens instantly, and a deploy checklist in the repository that the owner can repeat.
 
 ## Acceptance criteria
-- [ ] The app is live at its public URL and analyses a real public repository end to end (AC 17).
-- [ ] The Anthropic key belongs to a dedicated workspace with a monthly spend limit of 10 € set in the console (checklist item, T5, T6).
-- [ ] The GitHub token is fine-grained with read-only access to public repositories only (checklist item, T2).
-- [ ] `GUIDED_TOUR_FAKES` is absent from the production environment (T9).
+- [x] The app is live at its public URL and analyses a real public repository end to end (AC 17).
+- [x] The Anthropic key belongs to a dedicated workspace with a monthly spend limit of 10 € set in the console (checklist item, T5, T6).
+- [x] The GitHub token is fine-grained with read-only access to public repositories only (checklist item, T2).
+- [x] `GUIDED_TOUR_FAKES` is absent from the production environment (T9).
 - [x] On Vercel (`VERCEL_ENV` set), a request with no `x-vercel-forwarded-for` header falls into one shared "unknown" IP bucket instead of skipping the per-IP and burst limits (T6, ticket 07 follow-up).
 - [x] Decide whether the fixture server chunk traced into the function (dynamic import, never loaded without the flag) needs a build-time alias or stub (T9, ticket 03 follow-up).
 - [x] `git grep` and `git log -S` for `sk-ant-`, `ghp_`, `github_pat_` find nothing; `.next/static` of the production build contains no `sk-ant-` (AC 14, T5).
 - [x] `npm audit --omit=dev --audit-level=high` is clean on the deployed lockfile (T7).
-- [ ] Response headers on the production URL match the threat model (T8).
+- [x] Response headers on the production URL match the threat model (T8).
 - [ ] The production function region is the one next to the Upstash database.
 
 ## Seams under test
@@ -55,3 +55,8 @@ Follow-ups:
 - Atomic `incr` with TTL on real Upstash and the missing-header bucket on real Vercel are only covered by memory-store tests; the first production smoke test covers the first, the second cannot be triggered by a normal request.
 - Preview deployments build without the flag too, so fakes cannot be used on Vercel previews; if a preview with fakes is ever wanted, set the flag at build time for that environment only.
 - Manual VoiceOver pass on the landing is still due (ticket 10).
+
+- Orchestrator, 2026-11-15, go-live: production redeployed (agent-baseline-mk10u1tt9) after the owner fixed the `ANTHROPIC_API_KEY` value in Vercel (the first deploy failed every Claude call with 0 tokens; the same build worked locally with the local key). Env names checked with `vercel env ls production`: ANTHROPIC_API_KEY, IP_HASH_SALT, GITHUB_TOKEN, KV_REST_API_*; no GUIDED_TOUR_FAKES. Owner confirmed the dedicated workspace with a 10 € monthly limit and the fine-grained read-only token.
+- Real analyses on production (pre-warm): pmndrs/zustand 15 files, $0.026, 19.9 s; mswjs/msw 100 files, $0.072, 31.1 s; honojs/hono 189 files, $0.141, 41.7 s (passes with the $0.30 budget). A second request for each returns `cached: true` in about 1 s. Tour pages return 200; an unknown tour returns 404. Production headers: CSP with nonce, nosniff, Referrer-Policy, Permissions-Policy, HSTS, `cache-control: no-store` on the route.
+- Pending (owner, non-blocking): function region is iad1 (`x-vercel-id`); confirm the Upstash database region in the Upstash console and align if far apart.
+- Follow-up for review: an upstream Claude error is logged as `invalid_tour`; log the upstream status category (e.g. 401, 429) instead, without any upstream body (T8).
