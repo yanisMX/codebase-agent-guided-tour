@@ -23,10 +23,6 @@ function fakeRedis() {
       data.set(key, String(next));
       return next;
     },
-    async expire(key: string, seconds: number) {
-      calls.push(["expire", key, seconds]);
-      return 1;
-    },
     async del(key: string) {
       calls.push(["del", key]);
       data.delete(key);
@@ -46,16 +42,34 @@ describe("Upstash store (system boundary: the REST client)", () => {
     expect(await store.get("missing")).toBeNull();
   });
 
-  it("setIfAbsent is true once, then false; incr sets the expiry on the first increment only", async () => {
+  it("setIfAbsent is true once, then false", async () => {
     const { redis, calls } = fakeRedis();
     const store = createUpstashStore(redis);
     expect(await store.setIfAbsent("lock", "a", 300)).toBe(true);
     expect(await store.setIfAbsent("lock", "b", 300)).toBe(false);
-    expect(await store.incr("n", 600)).toBe(1);
-    expect(await store.incr("n", 600)).toBe(2);
-    expect(calls.filter((c) => c[0] === "expire")).toEqual([["expire", "n", 600]]);
     await store.del("lock");
     expect(await store.setIfAbsent("lock", "c", 300)).toBe(true);
+  });
+});
+
+describe("Upstash counters (system boundary: the REST client)", () => {
+  it("creates the counter with its expiry in the same command (SET NX EX) before incrementing, so a failure never leaves a key without a TTL", async () => {
+    const { redis, calls } = fakeRedis();
+    const store = createUpstashStore(redis);
+    expect(await store.incr("n", 600)).toBe(1);
+    expect(await store.incr("n", 600)).toBe(2);
+    expect(calls).toEqual([
+      ["set", "n", { ex: 600, nx: true }],
+      ["incr", "n"],
+      ["set", "n", { ex: 600, nx: true }],
+      ["incr", "n"],
+    ]);
+  });
+
+  it("never sends a separate EXPIRE, whose failure would leave a counter that never expires", async () => {
+    const { redis, calls } = fakeRedis();
+    await createUpstashStore(redis).incr("n", 600);
+    expect(calls.map((c) => c[0])).not.toContain("expire");
   });
 });
 
