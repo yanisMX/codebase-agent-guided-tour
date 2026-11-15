@@ -1,6 +1,6 @@
 # 07: Daily limits per IP and globally, with a clear retry time
 
-Status: in-progress
+Status: done
 Blocked by: 04
 Spec stories: 10, 31
 
