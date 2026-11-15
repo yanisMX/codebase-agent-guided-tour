@@ -65,15 +65,19 @@ describe("Claude adapter (system boundary: the Anthropic client)", () => {
 
   it("bounds the whole call, SDK retries included, by the request timeout (T6: no attempt outlives the deadline)", async () => {
     // A client that keeps "retrying" until its signal aborts, like the SDK does between attempts.
+    // Without a signal it never settles, so a missing signal fails this test by timeout.
+    let seen: AbortSignal | undefined;
     const client = {
       messages: {
-        create: (_params: unknown, opts: { signal: AbortSignal }) =>
-          new Promise((_resolve, reject) => opts.signal.addEventListener("abort", () => reject(new Error("aborted")))),
+        create: (_params: unknown, opts: { signal?: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            seen = opts.signal;
+            opts.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
       },
     } as unknown as Anthropic;
-    const started = performance.now();
     const result = await createClaudeAdapter({ apiKey: "k", maxRetries: 2, client }).complete({ ...request, timeoutMs: 50 });
     expect(result).toEqual({ ok: false, error: "upstream" });
-    expect(performance.now() - started).toBeLessThan(1000);
-  });
+    expect(seen?.aborted).toBe(true);
+  }, 1000);
 });
